@@ -39,7 +39,7 @@ The root `index.html` is the project directory. Add future projects under `proje
 
 ## Local preview
 
-From the repository root, run `python3 -m http.server 8080` and open http://localhost:8080/. Chess, Forest and the included Racer build run without installing anything. To edit Racer, install the Vite development dependency and rebuild as described in its README. Forest desktop controls: WASD to walk, left/right arrows to turn, R to reset. Chess uses drag-and-drop; other projects document their own controls.
+From the repository root, run `python3 -m http.server 8080` and open http://localhost:8080/. Projects run directly from the checkout without a package install or build. Forest desktop controls: WASD to walk, left/right arrows to turn, R to reset. Chess uses drag-and-drop; other projects document their own controls.
 
 For local Quest testing over USB, double-click [Start-VR.command](Start-VR.command) in this repository with an unlocked, USB-debugging-authorized headset connected. It uses Meta Quest Developer Hub's ADB and Python 3 to serve this checkout on port 8080 and forward that port to the headset. Open `http://localhost:8080/` in Meta Quest Browser. Keep the server window and USB connection active; rerun after reconnecting. The launcher serves its own directory, so keep it in the repository root. Local edits appear here immediately; publishing to GitHub Pages still requires a commit and push.
 
@@ -94,7 +94,3 @@ Butterflies fade out with daylight, replaced at night by sixteen fireflies acros
 ### Vertical movement
 
 Hold A (right controller) or X (left controller) to apply upward thrust, accelerating smoothly toward 1.5 m/s, the same as walking. Releasing both preserves upward momentum; gentle gravity (1.5 m/s²) slows ascent and then brings you down, capped at 1.5 m/s. At full ascent speed, release adds approximately 0.75 m over one second before descent. Landing resets vertical velocity. Holding both does not double the speed. Tracked headset/controller height is preserved; flight pauses while the XR session is hidden or viewer tracking is unavailable. Entering or leaving VR resets elevation and velocity.
-
-## Racer development
-
-From this repository root: `pnpm install`, `pnpm dev:racer`, and `pnpm build:racer`. npm equivalents (`npm install`, `npm run dev:racer`, `npm run build:racer`) also work; pnpm is used for the checked-in lockfile. Racer source is in `src/racer/`, and build output is in `projects/racer/`. Commit the rebuilt output alongside source when publishing through the existing Pages branch setup. [Full instructions and validation](projects/racer/README.md).

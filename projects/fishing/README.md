@@ -2,28 +2,17 @@
 
 Fishing starts as an independent copy of Terrain, preserving its current functionality. Fishing now includes rods, physics-based casting/retrieval, articulated leaders/hooks, and a first nibble/bite/catch loop. All application modules and tests are duplicated so the projects can diverge; Three.js remains the existing licensed vendor dependency. Flight physics are copied into `src/fishing/flight-physics.mjs`.
 
-A single GPU-displaced radial mesh represents a deterministic landscape, with a flat blue water surface forming lakes. Milestone 2 adds clustered, instanced triangle trees. No textures, shadows, wind, collisions, or postprocessing. Runtime dependencies are local, licensed Three.js r180 from `shared/vendor/three-r180/`; Vite is the only development dependency.
+A single GPU-displaced radial mesh represents a deterministic landscape, with a flat blue water surface forming lakes. Milestone 2 adds clustered, instanced triangle trees. No textures, shadows, wind, collisions, or postprocessing. Runtime dependencies are local, licensed Three.js r180 from `shared/vendor/three-r180/`.
 
-## Run and build
+## Local preview
 
 From the repository root:
-
-```sh
-pnpm install
-pnpm dev:fishing
-pnpm test:fishing
-pnpm build:fishing
-```
-
-npm equivalents are `npm install`, `npm run dev:fishing`, `npm run test:fishing`, and `npm run build:fishing`. Development runs at http://localhost:5175/. The isolated Vite server serves Fishing; use the root static server to test the project directory link.
-
-The build writes `projects/fishing/index.html` and `projects/fishing/build/`. Keep these generated files alongside `src/fishing/` when publishing. Relative asset paths work under GitHub Pages' `/CodexTest/` prefix. No installation is needed to run the checked-in static build:
 
 ```sh
 python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
-Open http://localhost:8080/projects/fishing/. The existing USB Quest launcher also serves this URL.
+Open [the project](http://localhost:8080/projects/fishing/). The page in `projects/fishing/` loads editable JavaScript and CSS from `src/fishing/` and uses the shared Three.js r180 modules. Relative URLs support the `/CodexTest/` Pages prefix. Reload to see edits. For focused tests, run `npm run test:fishing` with Node.js.
 
 ## Desktop and Quest
 
@@ -74,7 +63,7 @@ The overlay reports active (loaded) tree count, active source-cell count, tree d
 
 ## Validation and remaining acceptance work
 
-`pnpm test:fishing` covers winding, nondegenerate faces, manifold interior edges/closed seams across four configurations, deterministic/continuous signed-coordinate heights, large-coordinate fractions, head-relative movement, frame independence, deadzone, controller selection, and frame-independent turning about an offset tracked head. Tree tests also cover signed-coordinate determinism, size/color variation, beach/snow rejection, cross-cell clusters and margins, retained-cell reuse/eviction, return visits, large-coordinate rebasing, and actual instance-buffer update versions. Browser startup performs CPU/GPU terrain comparisons. `pnpm test` also runs the existing project tests.
+`npm run test:fishing` covers winding, nondegenerate faces, manifold interior edges/closed seams across four configurations, deterministic/continuous signed-coordinate heights, large-coordinate fractions, head-relative movement, frame independence, deadzone, controller selection, and frame-independent turning about an offset tracked head. Tree tests also cover signed-coordinate determinism, size/color variation, beach/snow rejection, cross-cell clusters and margins, retained-cell reuse/eviction, return visits, large-coordinate rebasing, and actual instance-buffer update versions. Browser startup performs CPU/GPU terrain comparisons. `npm test` also runs the existing project tests.
 
 The Terrain baseline previously had desktop rendering and height readback checks; Fishing requires its own browser and headset validation. **Physical Quest 3 input, stereo appearance/billboards, cutoff behavior, tree anchoring over filtered distant terrain, terrain-following comfort, streaming frame times, and the aspirational 72 FPS target remain unverified.** Do not treat desktop FPS as a headset benchmark.
 
@@ -87,7 +76,7 @@ For Milestone 2 headset acceptance: approach and pass through clumps, look aroun
 
 `src/fishing/assets/Lighthouse.glb` is copied from the user's Blender export, displayed at twice its exported size with its original materials. `Lighthouse.js` loads it through the existing local GLTFLoader. A deterministic search selects elevated land within 240 m of the initial dry spawn and within 108 m of sampled water; default position is X −171 m, Z −60 m, about 113 m from spawn and 24 m above water. The desktop view initially faces it. Terrain height/noise changes recompute placement; walking never moves it in world coordinates. Flat/coastless settings use a stable fallback without a coastline guarantee.
 
-The authored empty node `Base` defines the terrain contact point in all three axes, accounting for exported parent transforms and the retained 2× model scale. The model's lower geometry extends into the terrain; no separate foundation is generated. Terrain changes recompute placement and walking preserves the fixed world anchor. The model uses ambient/directional lighting, fog and normal depth testing; no collision, beam animation or extra shadows. The asset is emitted into `projects/fishing/build/` by Vite. Tests in `tests/fishing/lighthouse.mjs` cover actual GLB loading, Base anchoring, transformed node hierarchies and world rebasing. Physical Quest appearance remains to be checked.
+The authored empty node `Base` defines the terrain contact point in all three axes, accounting for exported parent transforms and the retained 2× model scale. The model's lower geometry extends into the terrain; no separate foundation is generated. Terrain changes recompute placement and walking preserves the fixed world anchor. The model uses ambient/directional lighting, fog and normal depth testing; no collision, beam animation or extra shadows. The browser loads the asset directly from `src/fishing/assets/Lighthouse.glb`. Tests in `tests/fishing/lighthouse.mjs` cover actual GLB loading, Base anchoring, transformed node hierarchies and world rebasing. Physical Quest appearance remains to be checked.
 
 
 Fishing grass: `src/fishing/grass/` uses a fixed pool of 156 terrain patches, each 8 m square with up to 320 blades (49,920 instance slots, within the 50,000 cap). One jittered candidate per 0.5 m × 0.4 m rectangle creates uniform world density on green land only, above beachEnd and below snowStart. A 2 m shader edge shrink limits visibility to 150 feet (45.72 m). Patch selection includes a conservative movement margin, preserving the full circle between 2 m refreshes; invisible margin blades still occupy slots. Terrain placement is deterministic and available everywhere as the player travels. Heights are 9–21 cm with varied widths, angles and greens. No textures, wind, shadows or collision.

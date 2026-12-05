@@ -10,7 +10,6 @@ import {TreeSystem} from './trees/TreeSystem.js';
 import {treeDefaults} from './trees/TreeGenerator.mjs';
 import {addTreeControls} from './trees/TreeControls.js';
 import {updateTerrainFlight} from './flight.mjs';
-import './style.css';
 const c={...defaults},world=drySpawn(c),canvas=document.querySelector('canvas');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');renderer.xr.setFoveation(1);
 const scene=new THREE.Scene();scene.background=new THREE.Color(c.skyColor);scene.fog=new THREE.Fog(c.fogColor,c.fogStart,c.fogEnd);

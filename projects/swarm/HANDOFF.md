@@ -59,9 +59,8 @@ Publication is covered by the release review below.
 
 Removed Swarm's ignored `node_modules/` directory, including the old Vite, lil-gui,
 private Three.js installation and package-manager caches. No installation is needed
-for runtime or Node tests. Root Vite dependencies remain in use by Racer, Terrain
-and Fishing. The obsolete Swarm config, lockfile, generated bundle and GUI module
-are removed as part of the same buildless/native-controls change. All seven
+for runtime or Node tests. The same change removed the obsolete Swarm config,
+lockfile, generated bundle and GUI module. All seven
 Swarm tests passed again after removing node_modules.
 
 ## Release review — 2026-10-29

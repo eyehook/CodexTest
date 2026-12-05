@@ -5,8 +5,8 @@ Build a minimal, playable, seated VR driving prototype inspired by the feel of c
 
 ## Technology and delivery
 - Use Three.js and the browser WebXR API with `immersive-vr` support.
-- Use JavaScript or TypeScript with Vite; favor a simple, maintainable project structure.
-- Run locally for development and support deployment to GitHub Pages over HTTPS. Ensure asset paths work when hosted at a repository subpath (configure Vite `base` appropriately and document it).
+- Use browser-native JavaScript modules and a simple, maintainable project structure.
+- Run locally for development and support deployment to GitHub Pages over HTTPS. Use relative asset paths so the page runs under the GitHub Pages repository subpath.
 - Include a README with setup, local testing, deployment, Quest Browser launch instructions, and controls.
 - Do not use copyrighted OutRun assets, music, logos, or vehicle models.
 
@@ -67,7 +67,7 @@ Maintain separate logical state for forward distance, forward speed, and lateral
 10. Code and README are sufficient to run, adjust key tuning values, and deploy to GitHub Pages.
 
 ## Completion report
-When finished, provide: a brief architecture summary; commands to run and build; instructions for deploying to GitHub Pages; a list of tuning parameters; any known issues; and a checklist indicating which acceptance criteria were verified. Clearly distinguish desktop-tested behavior from Quest 3 headset behavior that was not physically tested.
+When finished, provide: a brief architecture summary; commands to run and test; instructions for deploying to GitHub Pages; a list of tuning parameters; any known issues; and a checklist indicating which acceptance criteria were verified. Clearly distinguish desktop-tested behavior from Quest 3 headset behavior that was not physically tested.
 
 ## Scope discipline
 Implement only Milestone 1. Do not add later-game features without asking. Favor a reliable, comfortable, minimal prototype over polish.

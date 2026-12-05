@@ -19,11 +19,11 @@ Read this file, inspect `git status`, then read the target project's handoff and
 | Clouds | [Handoff](projects/clouds/HANDOFF.md) | Buildless `projects/clouds/`; per-eye depth-aware ray marching |
 | Weather / Snow and Rain | [Handoff](projects/weather/HANDOFF.md) | Buildless `projects/weather/`; shared Three.js vendor bundle |
 | Forest / Endless Grove | [Handoff](projects/forest/HANDOFF.md) | Buildless `projects/forest/`; uses shared Three.js |
-| Racer | [Handoff](projects/racer/HANDOFF.md) | `src/racer/`; Vite output in `projects/racer/` |
+| Racer | [Handoff](projects/racer/HANDOFF.md) | Buildless `projects/racer/`; editable modules in `src/racer/` |
 | Swarm 3D | [Handoff](projects/swarm/HANDOFF.md) | Buildless `projects/swarm/`; editable modules in `src/` |
 | Surface | [Handoff](projects/surface/HANDOFF.md) | Buildless `projects/surface/` |
-| Terrain | [Handoff](projects/terrain/HANDOFF.md) | `src/terrain/`; Vite output in `projects/terrain/` |
-| Fishing | [Handoff](projects/fishing/HANDOFF.md) | `src/fishing/`; Vite output in `projects/fishing/` |
+| Terrain | [Handoff](projects/terrain/HANDOFF.md) | Buildless `projects/terrain/`; editable modules in `src/terrain/` |
+| Fishing | [Handoff](projects/fishing/HANDOFF.md) | Buildless `projects/fishing/`; editable modules in `src/fishing/` |
 | Chess | [Handoff](projects/chess/HANDOFF.md) | Buildless `projects/chess/src/`; editable assets in `assets/chess/` |
 | Space Race | [Handoff](projects/spacerace/HANDOFF.md) | Buildless `projects/spacerace/` |
 

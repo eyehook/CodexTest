@@ -1,5 +1,4 @@
 import * as THREE from '../../shared/vendor/three-r180/three.module.js';
-import './style.css';
 import {CONFIG} from './config.mjs';
 import {createSimulation,stepSimulation} from './simulation.mjs';
 import {createKeyboardInput,controllerSteering} from './input.mjs';
@@ -7,7 +6,6 @@ import {createCockpit} from './cockpit.mjs';
 import {createWorld} from './world.mjs';
 import {alignAnchors,createXR} from './xr.mjs';
 
-if(import.meta.env.DEV)document.querySelector('.back').remove();
 const button=document.querySelector('#enter'),status=document.querySelector('#status'),panel=document.querySelector('#intro');
 try{
  const renderer=new THREE.WebGLRenderer({antialias:true});

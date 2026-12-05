@@ -1,27 +1,16 @@
 # Terrain — Infinite landscape and deterministic trees
 
-A single GPU-displaced radial mesh represents a deterministic landscape, with a flat blue water surface forming lakes. Milestone 2 adds clustered, instanced triangle trees. No textures, shadows, wind, collisions, or postprocessing. Runtime dependencies are local, licensed Three.js r180 from `shared/vendor/three-r180/`; Vite is the only development dependency.
+A single GPU-displaced radial mesh represents a deterministic landscape, with a flat blue water surface forming lakes. Milestone 2 adds clustered, instanced triangle trees. No textures, shadows, wind, collisions, or postprocessing. Runtime dependencies are local, licensed Three.js r180 from `shared/vendor/three-r180/`.
 
-## Run and build
+## Local preview
 
 From the repository root:
-
-```sh
-pnpm install
-pnpm dev:terrain
-pnpm test:terrain
-pnpm build:terrain
-```
-
-npm equivalents are `npm install`, `npm run dev:terrain`, `npm run test:terrain`, and `npm run build:terrain`. Development runs at http://localhost:5174/. The isolated Vite server serves Terrain; use the root static server to test the project directory link.
-
-The build writes `projects/terrain/index.html` and `projects/terrain/build/`. Keep these generated files alongside `src/terrain/` when publishing. Relative asset paths work under GitHub Pages' `/CodexTest/` prefix. No installation is needed to run the checked-in static build:
 
 ```sh
 python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
-Open http://localhost:8080/projects/terrain/. The existing USB Quest launcher also serves this URL.
+Open [the project](http://localhost:8080/projects/terrain/). The page in `projects/terrain/` loads editable JavaScript and CSS from `src/terrain/` and uses the shared Three.js r180 modules. Relative URLs support the `/CodexTest/` Pages prefix. Reload to see edits. For focused tests, run `npm run test:terrain` with Node.js.
 
 ## Desktop and Quest
 
@@ -72,7 +61,7 @@ The overlay reports active (loaded) tree count, active source-cell count, tree d
 
 ## Validation and remaining acceptance work
 
-`pnpm test:terrain` covers winding, nondegenerate faces, manifold interior edges/closed seams across four configurations, deterministic/continuous signed-coordinate heights, large-coordinate fractions, head-relative movement, frame independence, deadzone, controller selection, and frame-independent turning about an offset tracked head. Tree tests also cover signed-coordinate determinism, size/color variation, beach/snow rejection, cross-cell clusters and margins, retained-cell reuse/eviction, return visits, large-coordinate rebasing, and actual instance-buffer update versions. Browser startup performs CPU/GPU terrain comparisons. `pnpm test` also runs the existing project tests.
+`npm run test:terrain` covers winding, nondegenerate faces, manifold interior edges/closed seams across four configurations, deterministic/continuous signed-coordinate heights, large-coordinate fractions, head-relative movement, frame independence, deadzone, controller selection, and frame-independent turning about an offset tracked head. Tree tests also cover signed-coordinate determinism, size/color variation, beach/snow rejection, cross-cell clusters and margins, retained-cell reuse/eviction, return visits, large-coordinate rebasing, and actual instance-buffer update versions. Browser startup performs CPU/GPU terrain comparisons. `npm test` also runs the existing project tests.
 
 Desktop browser rendering and height readback have been checked. **Physical Quest 3 input, stereo appearance/billboards, cutoff behavior, tree anchoring over filtered distant terrain, terrain-following comfort, streaming frame times, and the aspirational 72 FPS target remain unverified.** Do not treat desktop FPS as a headset benchmark.
 
