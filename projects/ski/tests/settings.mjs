@@ -7,11 +7,12 @@ import {loadSettings, saveSettings, SkiSettings} from '../settings.mjs';
 test('settings load defaults, clamp stored heights, and round-trip preferences', () => {
   const entries = new Map();
   const storage = {getItem: key => entries.get(key), setItem: (key, value) => entries.set(key, value)};
-  assert.deepEqual(loadSettings(storage), {trees: true, shadows: false, trails: true, heightOffset: 0, skiVolume: 0.35, windVolume: 0.5, ambientVolume: 0.35});
-  saveSettings({trees: false, shadows: true, trails: false, heightOffset: 1.25, skiVolume: 0.35, windVolume: 0.8, ambientVolume: 0.6}, storage);
-  assert.deepEqual(loadSettings(storage), {trees: false, shadows: true, trails: false, heightOffset: 1.25, skiVolume: 0.35, windVolume: 0.8, ambientVolume: 0.6});
+  assert.deepEqual(loadSettings(storage), {trees: true, shadows: true, trails: false, heightOffset: 0, skiVolume: 0.35, windVolume: 0.5, ambientVolume: 0.35});
+  assert.deepEqual(loadSettings({getItem: () => '{'}), loadSettings(storage));
+  saveSettings({trees: false, shadows: false, trails: true, heightOffset: 1.25, skiVolume: 0.35, windVolume: 0.8, ambientVolume: 0.6}, storage);
+  assert.deepEqual(loadSettings(storage), {trees: false, shadows: false, trails: true, heightOffset: 1.25, skiVolume: 0.35, windVolume: 0.8, ambientVolume: 0.6});
   saveSettings({trees: 'false', heightOffset: 8, skiVolume: -1, windVolume: 9, ambientVolume: 5}, storage);
-  assert.deepEqual(loadSettings(storage), {trees: true, shadows: false, trails: true, heightOffset: 2, skiVolume: 0, windVolume: 1, ambientVolume: 1});
+  assert.deepEqual(loadSettings(storage), {trees: true, shadows: true, trails: false, heightOffset: 2, skiVolume: 0, windVolume: 1, ambientVolume: 1});
 });
 
 test('B opens and commits the VR settings, including left tabs, checkbox and slider ray edits', t => {
@@ -70,14 +71,14 @@ test('B opens and commits the VR settings, including left tabs, checkbox and sli
   click(450, 223);
   assert.equal(settings.draft.trees, false);
   click(450, 361);
-  assert.equal(settings.draft.shadows, true);
+  assert.equal(settings.draft.shadows, false);
   click(450, 499);
-  assert.equal(settings.draft.trails, false);
+  assert.equal(settings.draft.trails, true);
   click(120, 244);
   assert.equal(settings.panel.section, 'VR');
   click(912, 223);
   assert.equal(settings.draft.heightOffset, 1.9);
-  assert.deepEqual(saved, {trees: true, shadows: false, trails: true, heightOffset: 0, skiVolume: 0.35, windVolume: 0.5, ambientVolume: 0.35});
+  assert.deepEqual(saved, {trees: true, shadows: true, trails: false, heightOffset: 0, skiVolume: 0.35, windVolume: 0.5, ambientVolume: 0.35});
   click(120, 310);
   assert.equal(settings.panel.section, 'Audio');
   assert.equal(settings.panel.activeFooterAction, null);
@@ -103,7 +104,7 @@ test('B opens and commits the VR settings, including left tabs, checkbox and sli
   buttons[5].pressed = true;
   update();
   assert.equal(settings.visible, false);
-  assert.deepEqual(loadSettings(), {trees: false, shadows: true, trails: false, heightOffset: 1.9, skiVolume: 0.25, windVolume: 0.75, ambientVolume: 0.5});
+  assert.deepEqual(loadSettings(), {trees: false, shadows: false, trails: true, heightOffset: 1.9, skiVolume: 0.25, windVolume: 0.75, ambientVolume: 0.5});
 
   viewer.orientation.setFromEuler(new THREE.Euler(-0.55, 0.7, 0.31, 'YXZ'));
   buttons[5].pressed = false;

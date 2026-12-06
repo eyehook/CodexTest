@@ -5,8 +5,8 @@ import {ForestAmbience, bindForestAudio} from '../hike/forest-audio.mjs?v=2';
 import {Atmosphere, ATMOSPHERE} from '../hike/atmosphere.mjs?v=1';
 import {Locomotion} from '../../shared/xr/locomotion.mjs';
 import {XRFrameState} from '../../shared/xr/session.mjs';
-import {loadHeightmap} from './heightmap.mjs?v=0.1.85';
-import {createTerrain, createTerrainMaterial} from './terrain.mjs?v=0.1.76';
+import {loadHeightmap} from './heightmap.mjs?v=0.2.5';
+import {createTerrain, createTerrainMaterial} from './terrain.mjs?v=0.2.7';
 import {createBuildings} from './buildings.mjs?v=0.1.47';
 import {LiftMenu} from './lift-menu.mjs?v=0.1.5';
 import {createLiftModels} from './lift-models.mjs?v=0.2.0';
@@ -16,8 +16,8 @@ import {SkiProfiler, CPU, RENDER, SHADOW, TREES, TERRAIN, CALLS, TRIANGLES,
 import {SkiAudio} from './ski-audio.mjs?v=0.1.69';
 import {createSkis} from './skis.mjs?v=0.1.58';
 import {createTrees, loadTreeHeights} from './trees.mjs?v=0.1.81';
-import {loadSettings, SkiSettings} from './settings.mjs?v=0.1.72';
-import {APP_VERSION} from './version.mjs?v=0.2.0';
+import {loadSettings, SkiSettings} from './settings.mjs?v=0.2.8';
+import {APP_VERSION} from './version.mjs?v=0.2.8';
 
 document.getElementById('version').textContent = `v${APP_VERSION}`;
 document.title = `Mount Snow v${APP_VERSION} · WebXR`;
@@ -40,7 +40,7 @@ async function start() {
   if (!lifts.ok) throw new Error(`Could not load lift destinations (HTTP ${lifts.status})`);
   if (!buildings.ok) throw new Error(`Could not load building footprints (HTTP ${buildings.status})`);
   const [pistes, liftGroups, footprints] = await Promise.all([response.json(), lifts.json(), buildings.json()]);
-  const {material, canopy} = await createTerrainMaterial(map.metadata, pistes, pistesUrl);
+  const {material, canopy} = await createTerrainMaterial(map.metadata, pistes);
   await loadTreeHeights(canopy);
   const renderer = new THREE.WebGLRenderer({antialias: true});
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));

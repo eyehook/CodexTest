@@ -22,13 +22,13 @@ export function loadSettings(storage) {
       windVolume: readVolume(value?.windVolume, DEFAULT_WIND_VOLUME),
       ambientVolume: readVolume(value?.ambientVolume, DEFAULT_AMBIENT_VOLUME),
       trees: typeof value?.trees === 'boolean' ? value.trees : true,
-      shadows: value?.shadows === true,
-      trails: value?.trails !== false,
+      shadows: value?.shadows !== false,
+      trails: value?.trails === true,
       heightOffset: Number.isFinite(value?.heightOffset)
         ? Math.max(0, Math.min(HEIGHT_MAX, value.heightOffset)) : 0,
     };
   } catch {
-    return {trees: true, shadows: false, trails: true, heightOffset: 0,
+    return {trees: true, shadows: true, trails: false, heightOffset: 0,
       skiVolume: DEFAULT_SKI_VOLUME, windVolume: DEFAULT_WIND_VOLUME, ambientVolume: DEFAULT_AMBIENT_VOLUME};
   }
 }

@@ -6,7 +6,7 @@ instanced pine trees, and ground-following skiing.
 
 ## Start here
 
-- Current version **v0.2.0**. Start with [app.mjs](app.mjs) for the runtime,
+- Current version **v0.2.8**. Start with [app.mjs](app.mjs) for the runtime,
   [ski-motion.mjs](ski-motion.mjs) for controls and physics, and
   [terrain.mjs](terrain.mjs) for terrain, lighting and tile updates.
 - The repository contains the generated browser assets. GIS tools and the
@@ -132,7 +132,7 @@ seams still need a listening pass.
 [settings.mjs](settings.mjs) uses the shared control model and VR slider
 panel, with left-side tabs, inline Trees, Shadows and Trails checkboxes, and Height
 Offset, Ski Volume, Wind Volume and Ambient Volume sliders.
-Defaults are Trees and Trails on, Shadows off and 0 m height offset. The browser saves
+Defaults are Trees and Shadows on, Trails off and 0 m height offset. The browser saves
 on B close and when leaving XR with the settings open. While the menu is visible,
 walking, skiing and the lift map are suspended. The VR offset lives on a
 child rig containing the camera, hands and menus, so terrain contact and
@@ -233,6 +233,17 @@ texture adds meter-scale patches and finer grain across terrain tiles and pistes
 Near the viewer, forest ground uses the snow palette.
 From 750 m to 800 m, the shader blends in a muted gray-green canopy tint (`#465743`)
 matched to the pine palette as individual trees fade out.
+
+Exposed charcoal rock replaces snow on steep terrain outside mapped pistes.
+Run `node projects/ski/bake-rock.mjs` after changing the DEM, piste mask, or
+the bake's internal configuration. It samples the adjusted 1 m DEM normals
+on the 2 m piste grid and bakes the 20–30° slope blend, 12 m coherent noise
+at 0.35 strength, and an 8 m feather outside a one-cell piste margin.
+The bake packs original piste bytes and rock coverage into one mipmapped
+RG texture. Trees use the original piste bytes extracted at startup. The
+shader guards against coarse rock mip bleed even with the trail overlay off.
+The baked coverage blends textured snow into a solid charcoal rock color.
+Rock shares the snow lighting, shadows and haze.
 
 ## Sky and atmospheric perspective
 
@@ -478,6 +489,10 @@ even when Trees is off.
   and the sky. It exercised walking and skiing. The 2048² PCFSoft pass was
   checked with Shadows on and off. Chrome also loaded the mapped-pylon and
   building models and exercised turning and walking.
+- Desktop Chrome rendered the resort and controlled slopes at 25°, 45°,
+  65° and 85° with the initial exposed-rock shader. Quest performance is unmeasured.
+  For a comparison, use the Debug panel after warm-up on the same route
+  with the same graphics settings, including a view of steep terrain.
 - Terrain mesh rows read the piste-adjusted 1 m DEM at integer coordinates,
   using clamped central differences for lighting normals. Physics retains its
   fractional height interpolation and slope-angle calculation.

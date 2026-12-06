@@ -67,17 +67,18 @@ export function makeTileIndices(step, edges) {
   return indices.subarray(0, count);
 }
 
-async function loadMask(url, width, height) {
+async function loadMask(url, width, height, format = THREE.RedFormat) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Could not load ${url.pathname} (HTTP ${response.status})`);
   const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
   const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
-  if (bytes.length !== width * height) throw new Error(`Invalid mask dimensions for ${url.pathname}`);
-  return makeSurfaceTexture(bytes, width, height);
+  const channels = format === THREE.RGFormat ? 2 : 1;
+  if (bytes.length !== width * height * channels) throw new Error(`Invalid mask dimensions for ${url.pathname}`);
+  return makeSurfaceTexture(bytes, width, height, THREE.ClampToEdgeWrapping, format);
 }
 
-function makeSurfaceTexture(bytes, width, height, wrap = THREE.ClampToEdgeWrapping) {
-  const texture = new THREE.DataTexture(bytes, width, height, THREE.RedFormat);
+function makeSurfaceTexture(bytes, width, height, wrap = THREE.ClampToEdgeWrapping, format = THREE.RedFormat) {
+  const texture = new THREE.DataTexture(bytes, width, height, format);
   texture.wrapS = texture.wrapT = wrap;
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
@@ -86,25 +87,23 @@ function makeSurfaceTexture(bytes, width, height, wrap = THREE.ClampToEdgeWrappi
   return texture;
 }
 
-function createSnowTexture() {
-  const size = 128;
+function createDetailTexture(size, seed, layers) {
   const pixels = new Uint8Array(size * size);
-  let seed = 1973;
-  // Blend two periodic noise grids for broad snow patches and finer grain.
-  for (const [cells, weight] of [[16, 0.72], [64, 0.28]]) {
-    const grid = Float32Array.from({length: cells * cells}, () => {
+  for (const [columns, rows, weight] of layers) {
+    const grid = Float32Array.from({length: columns * rows}, () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       return seed / 4294967296;
     });
-    const step = size / cells;
+    const stepX = size / columns;
+    const stepZ = size / rows;
     for (let z = 0; z < size; z++) {
-      const row = Math.floor(z / step) * cells;
-      const nextRow = (row + cells) % grid.length;
-      const tz = THREE.MathUtils.smoothstep(z % step, 0, step);
+      const row = Math.floor(z / stepZ) * columns;
+      const nextRow = (row + columns) % grid.length;
+      const tz = THREE.MathUtils.smoothstep(z % stepZ, 0, stepZ);
       for (let x = 0; x < size; x++) {
-        const column = Math.floor(x / step);
-        const nextColumn = (column + 1) % cells;
-        const tx = THREE.MathUtils.smoothstep(x % step, 0, step);
+        const column = Math.floor(x / stepX);
+        const nextColumn = (column + 1) % columns;
+        const tx = THREE.MathUtils.smoothstep(x % stepX, 0, stepX);
         const top = THREE.MathUtils.lerp(grid[row + column], grid[row + nextColumn], tx);
         const bottom = THREE.MathUtils.lerp(grid[nextRow + column], grid[nextRow + nextColumn], tx);
         pixels[z * size + x] += Math.round(255 * weight * THREE.MathUtils.lerp(top, bottom, tz));
@@ -115,7 +114,7 @@ function createSnowTexture() {
 }
 
 export async function createTerrainMaterial(
-  {columns, rows, minimumElevationMeters, maximumElevationMeters}, pistes, pistesUrl,
+  {columns, rows, minimumElevationMeters, maximumElevationMeters}, pistes,
 ) {
   const revision = new URL(import.meta.url).search;
   const canopyUrl = new URL('./data/mount-snow-canopy.json', import.meta.url);
@@ -140,9 +139,11 @@ export async function createTerrainMaterial(
   coverageUrl.search = canopyUrl.search;
   const shadowUrl = new URL(sunlight.asset, sunlightUrl);
   shadowUrl.search = sunlightUrl.search;
-  const [shadows, trails, trees] = await Promise.all([
+  const surfaceUrl = new URL('./data/mount-snow-piste-rock.rg8.gz', import.meta.url);
+  surfaceUrl.search = revision;
+  const [shadows, surfaceMask, trees] = await Promise.all([
     loadMask(shadowUrl, width, height),
-    loadMask(new URL(pistes.asset, pistesUrl), pistes.columns, pistes.rows),
+    loadMask(surfaceUrl, pistes.columns, pistes.rows, THREE.RGFormat),
     loadMask(coverageUrl, canopy.columns, canopy.rows),
   ]);
 
@@ -152,9 +153,10 @@ export async function createTerrainMaterial(
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
       ...createSkiShadowUniforms(),
       sun: {value: sun},
-      snowDetail: {value: createSnowTexture()},
+      snowDetail: {value: createDetailTexture(128, 1973, [[16, 16, 0.72], [64, 64, 0.28]])},
+      rockColor: {value: new THREE.Color(0x505155)},
       shadows: {value: shadows},
-      trails: {value: trails},
+      surfaceMask: {value: surfaceMask},
       trailSize: {value: new THREE.Vector2(pistes.columns, pistes.rows)},
       trailSpacing: {value: pistes.spacingMeters},
       trailBlue: {value: new THREE.Color(0xb8ddeb)},
@@ -191,7 +193,8 @@ export async function createTerrainMaterial(
     `,
     fragmentShader: `
       uniform vec3 sun, low, middle, high, trailBlue, canopyGreen;
-      uniform sampler2D shadows, trails, trees, snowDetail;
+      uniform sampler2D shadows, surfaceMask, trees, snowDetail;
+      uniform vec3 rockColor;
       uniform bool showTrails, showTreeModels, pineShadowsEnabled, skiShadowsEnabled;
       uniform vec3 skiShadowCenters[2], skiShadowNormals[2], skiShadowRight;
       uniform vec2 skiShadowSize;
@@ -246,8 +249,10 @@ export async function createTerrainMaterial(
         float elevation = clamp((terrainPoint.y - minHeight) / (maxHeight - minHeight), 0.0, 1.0);
         vec3 snow = mix(low, middle, smoothstep(0.0, 0.57, elevation));
         snow = mix(snow, high, smoothstep(0.38, 1.0, elevation));
+        vec2 trailUv = (terrainPoint.xz / trailSpacing + 0.5) / trailSize;
+        vec2 surface = texture2D(surfaceMask, trailUv).rg;
+        float trail = surface.r;
         if (showTrails) {
-          float trail = texture2D(trails, (terrainPoint.xz / trailSpacing + 0.5) / trailSize).r;
           snow = mix(snow, trailBlue, trail);
         }
         float detail = texture2D(snowDetail, terrainPoint.xz / 24.0).r;
@@ -257,6 +262,9 @@ export async function createTerrainMaterial(
           length(terrainPoint.xz - canopyViewer)) : 1.0;
         snow = mix(snow, canopyGreen, smoothstep(0.03, 0.68, canopy) * canopyFade);
         vec3 slope = normalize(terrainNormal);
+        // The piste guard keeps coarse rock mipmaps from bleeding onto runs.
+        float rock = surface.g * (1.0 - smoothstep(0.0, 0.25, trail));
+        vec3 surfaceColor = mix(snow, rockColor, rock);
         float cosine = max(dot(slope, sun), 0.0);
         float visibility = texture2D(shadows, (terrainPoint.xz / shadowSpacing + 0.5) / shadowSize).r;
         float pineShade = 0.0;
@@ -275,13 +283,16 @@ export async function createTerrainMaterial(
         }
         vec3 ambient = vec3(0.36, 0.43, 0.53) * 0.80 * (0.69 + 0.31 * slope.y);
         ambient *= mix(vec3(1.0), vec3(0.72, 0.88, 1.12), pineShade);
-        vec3 lit = snow * (ambient + vec3(1.12, 1.00, 0.87) * 1.15 * cosine * visibility);
+        vec3 lit = surfaceColor * (ambient + vec3(1.12, 1.00, 0.87) * 1.15 * cosine * visibility);
         gl_FragColor = vec4(lit, 1.0);
         #include <colorspace_fragment>
         #include <fog_fragment>
       }
     `,
   });
+  // Tree clearance uses the unfiltered piste byte from each packed texel.
+  const packed = surfaceMask.image.data;
+  const pisteMask = Uint8Array.from({length: packed.length / 2}, (_, i) => packed[i * 2]);
   return {
     material,
     canopy: {
@@ -289,7 +300,7 @@ export async function createTerrainMaterial(
       url: canopyUrl,
       coverage: trees.image.data,
       pistes: {columns: pistes.columns, rows: pistes.rows, spacingMeters: pistes.spacingMeters,
-        mask: trails.image.data},
+        mask: pisteMask},
     },
   };
 }

@@ -1,13 +1,13 @@
 const metadataUrl = new URL('./data/mount-snow-1m.json', import.meta.url);
 
-async function getAsset(url) {
-  const response = await fetch(url);
+async function getAsset(url, fetchAsset) {
+  const response = await fetchAsset(url);
   if (!response.ok) throw new Error(`Could not load ${url.pathname}: HTTP ${response.status}`);
   return response;
 }
 
-async function loadGrid(url) {
-  const response = await getAsset(url);
+async function loadGrid(url, fetchAsset) {
+  const response = await getAsset(url, fetchAsset);
   const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
   return new Response(stream).arrayBuffer();
 }
@@ -25,18 +25,18 @@ export function applyPisteAdjustments(data, adjustments) {
   }
 }
 
-export async function loadHeightmap(url = metadataUrl) {
+export async function loadHeightmap(url = metadataUrl, fetchAsset = fetch) {
   const manifestUrl = new URL(url, import.meta.url);
   manifestUrl.search ||= new URL(import.meta.url).search;
-  const metadata = await (await getAsset(manifestUrl)).json();
+  const metadata = await (await getAsset(manifestUrl, fetchAsset)).json();
   const patchUrl = metadata.pisteAdjustmentAsset && new URL(metadata.pisteAdjustmentAsset, manifestUrl);
   if (patchUrl) patchUrl.search = manifestUrl.search;
   const gradingUrl = metadata.terminalGradingAsset && new URL(metadata.terminalGradingAsset, manifestUrl);
   if (gradingUrl) gradingUrl.search = manifestUrl.search;
   const [data, adjustments, grading] = await Promise.all([
-    loadGrid(new URL(metadata.asset, manifestUrl)),
-    patchUrl ? loadGrid(patchUrl) : null,
-    gradingUrl ? loadGrid(gradingUrl) : null,
+    loadGrid(new URL(metadata.asset, manifestUrl), fetchAsset),
+    patchUrl ? loadGrid(patchUrl, fetchAsset) : null,
+    gradingUrl ? loadGrid(gradingUrl, fetchAsset) : null,
   ]);
   if (adjustments) applyPisteAdjustments(data, adjustments);
   if (grading) {
