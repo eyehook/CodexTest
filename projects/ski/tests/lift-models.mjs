@@ -4,94 +4,106 @@ import test from 'node:test';
 import * as THREE from '../../../shared/vendor/three-r180/three.module.js';
 import {createLiftModels} from '../lift-models.mjs';
 
-test('all mapped lift types render distinct ground-aligned routes with finite transforms', () => {
+test('mapped routes retain their supports and terminals in spatially batched meshes', () => {
   const groups = JSON.parse(readFileSync(new URL('../data/mount-snow-lifts.json', import.meta.url)));
   const lifts = Object.values(groups).flat();
   const scene = new THREE.Scene();
   const height = (x, z) => 700 + x * 0.08 - z * 0.025;
   const {model} = createLiftModels(scene, {height}, groups);
-  assert.equal(model.children.length, 19);
+  const chairCount = lifts.filter(lift => lift.type === 'Chairlift').length;
+  const chairs = model.children.filter(mesh => mesh.name === 'Moving double chairs');
+  assert.equal(chairs.length, chairCount);
+  assert.ok(chairs.every(mesh => mesh.isInstancedMesh && mesh.count >= 2 && mesh.geometry === chairs[0].geometry));
+  assert.ok(model.children.length < lifts.length + 2 * chairCount);
   assert.equal(scene.children[0], model);
+
+  const instances = {BoxGeometry: [], CylinderGeometry: []};
   const matrix = new THREE.Matrix4();
-  const position = new THREE.Vector3();
-  const scale = new THREE.Vector3();
+  for (const mesh of model.children.filter(mesh => !chairs.includes(mesh))) {
+    assert.ok(mesh.isInstancedMesh && Number.isFinite(mesh.boundingSphere.radius));
+    const cells = new Set();
+    for (let index = 0; index < mesh.count; index++) {
+      mesh.getMatrixAt(index, matrix);
+      assert.ok(matrix.elements.every(Number.isFinite));
+      const position = new THREE.Vector3().setFromMatrixPosition(matrix);
+      const scale = new THREE.Vector3().setFromMatrixScale(matrix);
+      cells.add(`${Math.floor(position.x / 1024)},${Math.floor(position.z / 1024)}`);
+      assert.ok(mesh.boundingSphere.containsPoint(position));
+      instances[mesh.geometry.type].push({position, width: scale.x});
+    }
+    assert.equal(cells.size, 1);
+  }
+
   const pylonWidth = {Chairlift: 0.65, 'Rope tow': 0.24};
   let renderedPylons = 0;
-  for (const [i, lift] of lifts.entries()) {
-    const mesh = model.children[i];
-    assert.equal(mesh.name, lift.name);
-    assert.ok(mesh.isInstancedMesh && mesh.count >= 3 && Number.isFinite(mesh.boundingSphere.radius));
-    const supports = [];
-    for (let box = 0; box < mesh.count; box++) {
-      mesh.getMatrixAt(box, matrix);
-      assert.ok(matrix.elements.every(Number.isFinite));
-      scale.setFromMatrixScale(matrix);
-      if (Math.abs(scale.x - pylonWidth[lift.type]) < 1e-6) {
-        supports.push(new THREE.Vector3().setFromMatrixPosition(matrix));
-      }
-    }
+  for (const lift of lifts) {
+    const chairlift = lift.type === 'Chairlift';
     if (lift.type !== 'Carpet') {
       const indices = [0, ...lift.pylonIndices, lift.route.length - 1];
-
-      assert.equal(supports.length, indices.length, lift.name);
       for (const [i, index] of indices.entries()) {
         const [x, z] = lift.route[index];
         const terminal = i === 0 || i === indices.length - 1;
-        const centerHeight = lift.type === 'Chairlift' ? (terminal ? 0.975 : 4) : 0.25;
-        assert.ok(supports[i].distanceTo(new THREE.Vector3(x, height(x, z) + centerHeight, z)) < 0.001,
-          lift.name);
+        const centerHeight = chairlift ? (terminal ? 0.975 : 4) : 0.25;
+        const expected = new THREE.Vector3(x, height(x, z) + centerHeight, z);
+        assert.ok(instances.BoxGeometry.some(({position, width}) =>
+          Math.abs(width - pylonWidth[lift.type]) < 1e-6 && position.distanceTo(expected) < 0.001), lift.name);
+        if (!terminal) renderedPylons++;
       }
-      renderedPylons += supports.length - 2;
     }
     const [x, z] = lift.route[0];
-    const chairlift = lift.type === 'Chairlift';
-    const terminalMesh = chairlift ? mesh.children[0] : mesh;
-    if (chairlift) {
-      const chairs = mesh.children[1];
-      assert.ok(chairs.isInstancedMesh && chairs.count >= 2);
-      assert.equal(chairs.geometry, model.children.find(m => m.children.length).children[1].geometry);
-      assert.equal(terminalMesh.geometry.type, 'CylinderGeometry');
-    }
-    terminalMesh.getMatrixAt(0, matrix);
-    position.setFromMatrixPosition(matrix);
-    assert.ok(position.distanceTo(new THREE.Vector3(x, height(x, z) + (chairlift ? 2.95 : 0.8), z)) < 0.001);
+    const expected = new THREE.Vector3(x, height(x, z) + (chairlift ? 2.95 : 0.8), z);
+    const terminals = instances[chairlift ? 'CylinderGeometry' : 'BoxGeometry'];
+    assert.ok(terminals.some(({position}) => position.distanceTo(expected) < 0.001), lift.name);
     assert.deepEqual(lift.route.at(-1), [lift.upper.x, lift.upper.z]);
   }
+  assert.equal(instances.CylinderGeometry.length, 2 * chairCount);
   assert.equal(renderedPylons, 185);
 });
 
-test('the closest base within fifteen meters highlights and returns its unloading destination', () => {
-  const first = {name: 'First', type: 'Carpet', route: [[0, 0], [0, 30]], x: 0, z: 38};
-  const second = {name: 'Second', type: 'Carpet', route: [[4, 0], [4, 30]], x: 4, z: 38};
-  const {model, highlightNearestBase} = createLiftModels(
-    new THREE.Scene(), {height: () => 0}, {area: [first, second]});
-  const color = new THREE.Color();
-  const baseColor = mesh => {
-    mesh.getColorAt(0, color);
-    return color.getHex();
-  };
-  const [firstMesh, secondMesh] = model.children;
-  const original = baseColor(firstMesh);
+for (const type of ['Carpet', 'Chairlift']) {
+  test(`the closest ${type} base highlights only its own instance in a shared batch`, () => {
+    const first = {name: 'First', type, route: [[0, 0], [0, 30]], pylonIndices: [], x: 0, z: 38};
+    const second = {...first, name: 'Second', route: [[4, 0], [4, 30]], x: 4};
+    const {model, highlightNearestBase} = createLiftModels(
+      new THREE.Scene(), {height: () => 0}, {area: [first, second]});
+    const geometry = type === 'Chairlift' ? 'CylinderGeometry' : 'BoxGeometry';
+    const batches = model.children.filter(mesh => mesh.geometry.type === geometry);
+    assert.equal(batches.length, 1);
+    const [batch] = batches;
+    const matrix = new THREE.Matrix4();
+    const color = new THREE.Color();
+    const baseIndices = new Map();
+    for (let index = 0; index < batch.count; index++) {
+      batch.getMatrixAt(index, matrix);
+      const [x, y, z] = matrix.elements.slice(12, 15);
+      if (z === 0 && Math.abs(y - (type === 'Chairlift' ? 2.95 : 0.8)) < 0.001) baseIndices.set(x, index);
+    }
+    const baseColor = lift => {
+      batch.getColorAt(baseIndices.get(lift.route[0][0]), color);
+      return color.getHex();
+    };
+    const original = 0xda8542;
+    const highlight = 0xfff45c;
 
-  assert.equal(highlightNearestBase(-15.01, 0), null);
-  assert.equal(highlightNearestBase(-15, 0), first);
-  const highlight = baseColor(firstMesh);
-  assert.notEqual(highlight, original);
-  assert.equal(baseColor(secondMesh), original);
+    assert.equal(highlightNearestBase(-15.01, 0), null);
+    assert.equal(highlightNearestBase(-15, 0), first);
+    assert.equal(baseColor(first), highlight);
+    assert.equal(baseColor(second), original);
 
-  assert.equal(highlightNearestBase(3, 0), second);
-  assert.equal(baseColor(firstMesh), original);
-  assert.equal(baseColor(secondMesh), highlight);
+    assert.equal(highlightNearestBase(3, 0), second);
+    assert.equal(baseColor(first), original);
+    assert.equal(baseColor(second), highlight);
 
-  assert.equal(highlightNearestBase(...second.route.at(-1)), null);
-  assert.equal(baseColor(secondMesh), original);
-});
+    assert.equal(highlightNearestBase(...second.route.at(-1)), null);
+    assert.equal(baseColor(second), original);
+  });
+}
 
 test('boarding selects the nearest uphill chair and ends at the summit before wraparound', () => {
   const lift = {name: 'Test lift', type: 'Chairlift', route: [[0, 0], [0, 100]], pylonIndices: []};
   const {model, boardChair, updateChairs} = createLiftModels(new THREE.Scene(),
     {height: () => 0}, {test: [lift]});
-  const chairs = model.children[0].children[1].count;
+  const chairs = model.children.find(mesh => mesh.name === 'Moving double chairs').count;
   const loopLength = 200 + 48 * 4.2 * Math.sin(Math.PI / 48);
   const spacing = loopLength / chairs;
   const seat = new THREE.Vector3();

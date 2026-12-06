@@ -367,7 +367,11 @@ shared OpenStreetMap coordinates from the structure extract to interior
 lift-route vertices. All 185 mapped pylons match chairlift routes in the
 current data. Voyager has a rope span between its two terminal posts.
 Support heights, cable clearance and chair locations are approximate.
-Static structures, wheels and moving chairs are instanced per lift for culling.
+Static structures and terminal wheels use separate instanced batches shared across
+lifts in 1,024 m cells. Each piece is assigned by its center, and bounds include
+the full geometry of spans that cross cell edges. Desktop Chromium profiling at
+four headings each near the Bluebird spawn and base reduced lift draws by 6–18
+per frame. Quest frame time still needs measurement. Moving chairs are instanced per lift.
 All chairlifts share one double-seat geometry. The vertex shader samples a
 closed distance-indexed pose texture baked at startup. Animation updates a clock per chairlift and uploads no chair transforms.
 The ridden lift accumulates extra time while the right trigger is held,

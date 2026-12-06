@@ -9,7 +9,7 @@ import {loadHeightmap} from './heightmap.mjs?v=0.2.5';
 import {createTerrain, createTerrainMaterial} from './terrain.mjs?v=0.2.7';
 import {createBuildings} from './buildings.mjs?v=0.1.47';
 import {LiftMenu} from './lift-menu.mjs?v=0.1.5';
-import {createLiftModels} from './lift-models.mjs?v=0.2.0';
+import {createLiftModels} from './lift-models.mjs?v=0.2.1';
 import {SkiMotion, SkiSteering} from './ski-motion.mjs?v=0.1.86';
 import {SkiProfiler, CPU, RENDER, SHADOW, TREES, TERRAIN, CALLS, TRIANGLES,
   TREE_BUILDS, TILE_BUILDS} from './profiling.mjs?v=0.1.72';
