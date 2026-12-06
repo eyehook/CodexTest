@@ -106,8 +106,8 @@ test('distant tree chunks switch to a pyramid and trunk without rebuilding insta
   const trees = createTrees(new THREE.Scene(), map, canopy());
   trees.update(20, 20);
   const near = trees.group.children[0];
-  const far = trees.group.children.find(mesh => mesh.boundingSphere.center.x > 550 &&
-    mesh.boundingSphere.center.x < 650 && mesh.boundingSphere.center.z < 96);
+  const far = trees.group.children.find(mesh => mesh.boundingSphere.center.x > 270 &&
+    mesh.boundingSphere.center.x < 360 && mesh.boundingSphere.center.z < 96);
   assert.ok(far);
   assert.equal(near.geometry.attributes.position.count / 3, 46);
   assert.equal(far.geometry.attributes.position.count / 3, 18);

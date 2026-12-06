@@ -10,7 +10,7 @@ const HEIGHT_SCALE = 1.5;
 export const FADE_START = 750;
 export const FAR = 800;
 const UPDATE_STEP = 12;
-const DETAIL_RANGE = 400 + Math.SQRT2 * UPDATE_STEP;
+const DETAIL_RANGE = 200 + Math.SQRT2 * UPDATE_STEP;
 const PREFETCH = FAR + Math.SQRT2 * UPDATE_STEP;
 
 function random(column, row, stream) {

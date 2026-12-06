@@ -6,7 +6,7 @@ instanced pine trees, and ground-following skiing.
 
 ## Start here
 
-- Current version **v0.2.8**. Start with [app.mjs](app.mjs) for the runtime,
+- Current version **v0.2.9**. Start with [app.mjs](app.mjs) for the runtime,
   [ski-motion.mjs](ski-motion.mjs) for controls and physics, and
   [terrain.mjs](terrain.mjs) for terrain, lighting and tile updates.
 - The repository contains the generated browser assets. GIS tools and the
@@ -433,7 +433,7 @@ corridors, including glades, are left available for visual comparison.
 ## Trees
 
 [trees.mjs](trees.mjs) uses three foliage tiers and a trunk nearby, and a
-single square pyramid with a trunk for chunks entirely beyond 400 m, with
+single square pyramid with a trunk for chunks entirely beyond 200 m, with
 padding for the snapped update grid. The two models reuse the same instance
 transforms and colors. Grid coordinates seed the position, height, crown radius, yaw and
 color. A jittered 6 m grid gives each eligible cell a 50% spawn chance. The

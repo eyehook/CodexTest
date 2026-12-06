@@ -15,9 +15,9 @@ import {SkiProfiler, CPU, RENDER, SHADOW, TREES, TERRAIN, CALLS, TRIANGLES,
   TREE_BUILDS, TILE_BUILDS} from './profiling.mjs?v=0.1.72';
 import {SkiAudio} from './ski-audio.mjs?v=0.1.69';
 import {createSkis} from './skis.mjs?v=0.1.58';
-import {createTrees, loadTreeHeights} from './trees.mjs?v=0.1.81';
+import {createTrees, loadTreeHeights} from './trees.mjs?v=0.2.9';
 import {loadSettings, SkiSettings} from './settings.mjs?v=0.2.8';
-import {APP_VERSION} from './version.mjs?v=0.2.8';
+import {APP_VERSION} from './version.mjs?v=0.2.9';
 
 document.getElementById('version').textContent = `v${APP_VERSION}`;
 document.title = `Mount Snow v${APP_VERSION} · WebXR`;
