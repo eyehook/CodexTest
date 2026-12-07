@@ -1,4 +1,4 @@
-import {MAX_PEEPS} from './peeps.mjs?v=0.2.14';
+import {MAX_PEEPS} from './peeps.mjs?v=0.2.22';
 import {METRICS} from './profiling.mjs?v=0.1.72';
 import * as THREE from '../../shared/vendor/three-r180/three.module.js';
 import {ButtonEdges} from '../../shared/xr/input.mjs';

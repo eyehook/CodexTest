@@ -3,8 +3,18 @@ import {PEEP_ROUTES} from './peep-routes.mjs?v=0.2.13';
 
 export const MAX_PEEPS = 200;
 const COLORS = [0xfc4242, 0xffa623, 0x347ceb, 0xb94cff, 0x12b88d, 0xe3489c, 0xdde530];
+const MAX_SLOPE_OFFSET = 6;
+const TERMINAL_TAPER = 30;
+const WIDTH_SAMPLE_STEP = 4;
 const SKI_THICKNESS = 0.045;
 const SKI_SPACING = 0.14;
+const CHAIR_SKI_PITCH = THREE.MathUtils.degToRad(8);
+const CHAIR_SKI_COS = Math.cos(CHAIR_SKI_PITCH);
+const CHAIR_SKI_SIN = Math.sin(CHAIR_SKI_PITCH);
+const CHAIR_SWING_PERIOD = 2.3;
+const CHAIR_SWING_DURATION = 3 * CHAIR_SWING_PERIOD;
+const CHAIR_KNEE_FORWARD = 0.325;
+const CHAIR_SWING_ANGLE = THREE.MathUtils.degToRad(22);
 
 function prepareRoute(definition, start, end) {
   const points = [[start.x, start.z], ...definition.points];
@@ -31,7 +41,48 @@ function sample(route, distance, out) {
     THREE.MathUtils.lerp(points[low][1], points[high][1], t));
 }
 
-export function createPeeps(scene, map, lifts, boardPeep, {random = Math.random, seedRide} = {}) {
+function measureCorridor(route, pistes) {
+  const count = Math.ceil(route.length / WIDTH_SAMPLE_STEP);
+  const widths = new Uint8Array(count + 1);
+  const center = new THREE.Vector3(), before = new THREE.Vector3(), after = new THREE.Vector3();
+  const {mask, columns, rows, spacingMeters} = pistes;
+  function onPiste(x, z) {
+    const column = Math.round(x / spacingMeters), row = Math.round(z / spacingMeters);
+    return column >= 0 && column < columns && row >= 0 && row < rows && mask[row * columns + column] > 0;
+  }
+  for (let i = 0; i <= count; i++) {
+    const distance = Math.min(i * WIDTH_SAMPLE_STEP, route.length);
+    sample(route, distance, center);
+    if (!onPiste(center.x, center.z)) continue;
+    sample(route, distance - 5, before);
+    sample(route, distance + 5, after);
+    after.sub(before).normalize();
+    for (let width = 2; width <= MAX_SLOPE_OFFSET; width += 2) {
+      const dx = after.z * (width + 1), dz = -after.x * (width + 1);
+      if (!onPiste(center.x + dx, center.z + dz) || !onPiste(center.x - dx, center.z - dz)) break;
+      widths[i] = width;
+    }
+  }
+  return widths;
+}
+
+function slopeOffset(peep, distance) {
+  const {route, lane, slalom} = peep;
+  const d = THREE.MathUtils.clamp(distance, 0, route.length);
+  const terminal = THREE.MathUtils.smoothstep(Math.min(d, route.length - d), 0, TERMINAL_TAPER);
+  let width = MAX_SLOPE_OFFSET;
+  if (route.widths) {
+    const index = Math.floor(d / WIDTH_SAMPLE_STEP);
+    const next = Math.min(index + 1, route.widths.length - 1);
+    width = THREE.MathUtils.lerp(route.widths[index], route.widths[next], d / WIDTH_SAMPLE_STEP - index);
+  }
+  const lateral = slalom
+    ? slalom.center + slalom.amplitude * Math.sin(d * slalom.rate + slalom.phase)
+    : lane;
+  return lateral * terminal * width / MAX_SLOPE_OFFSET;
+}
+
+export function createPeeps(scene, map, lifts, boardPeep, {random = Math.random, seedRide, pistes} = {}) {
   const liftById = new Map(lifts.map(lift => [lift.osmWay, lift]));
   const routesByLift = new Map();
   const bases = new Map();
@@ -39,6 +90,7 @@ export function createPeeps(scene, map, lifts, boardPeep, {random = Math.random,
     const start = liftById.get(definition.start);
     const end = liftById.get(definition.end);
     const route = prepareRoute(definition, start, end);
+    if (pistes) route.widths = measureCorridor(route, pistes);
     if (!routesByLift.has(start)) routesByLift.set(start, []);
     routesByLift.get(start).push(route);
     if (!bases.has(end)) bases.set(end, {occupied: new Set(), queue: [], approaching: 0});
@@ -67,7 +119,8 @@ export function createPeeps(scene, map, lifts, boardPeep, {random = Math.random,
   let needsSeeding = false;
   const position = new THREE.Vector3(), forward = new THREE.Vector3(), up = new THREE.Vector3();
   const ahead = new THREE.Vector3(), right = new THREE.Vector3(), skiPosition = new THREE.Vector3();
-  const skiRotation = new THREE.Matrix4();
+  const kneePosition = new THREE.Vector3();
+  const skiRotation = new THREE.Matrix4(), swingRotation = new THREE.Matrix4();
   const marker = new THREE.Object3D();
   const color = new THREE.Color();
 
@@ -110,8 +163,18 @@ export function createPeeps(scene, map, lifts, boardPeep, {random = Math.random,
       const route = routes[slopeIndex % routes.length];
       // Keep one skier near the spawn and stagger the rest across each descent.
       const phase = index === 0 ? 0.008 : 0.06 + 0.88 * fraction(index);
-      people.push({route, distance: route.length * phase, speed: 7 + random() * 6,
-        lane: (random() - 0.5) * 4, ride: null, queueSlot: -1});
+      const speed = 7 + random() * 6;
+      const lane = (2 * random() - 1) * MAX_SLOPE_OFFSET;
+      const center = lane * 0.5;
+      const slalom = index % 2 !== Math.floor(index / routes.length) % 2 ? {
+        center, amplitude: MAX_SLOPE_OFFSET - Math.abs(center),
+        rate: 2 * Math.PI / (70 + 40 * fraction(index + 1)),
+        phase: 2 * Math.PI * phase,
+      } : null;
+      const swingPhase = fraction(index + 1);
+      people.push({route, distance: route.length * phase, speed, lane, slalom,
+        ride: null, queueSlot: -1, rideTime: 0, swingDelay: 2.5 + 8 * swingPhase,
+        swingPeriod: 14 + 9 * swingPhase});
       bases.get(route.end).approaching++;
       bodies.setColorAt(index, color.setHex(COLORS[index % COLORS.length]));
     }
@@ -151,6 +214,7 @@ export function createPeeps(scene, map, lifts, boardPeep, {random = Math.random,
       const lift = peep.route.end;
       const base = bases.get(lift);
       if (peep.ride) {
+        peep.rideTime += dt;
         if (peep.ride.update(position, forward)) {
           base.occupied.delete(peep.ride.index);
           peep.ride = null;
@@ -173,19 +237,28 @@ export function createPeeps(scene, map, lifts, boardPeep, {random = Math.random,
             base.occupied.add(peep.ride.index);
             removeFromQueue(base, 0);
             peep.queueSlot = -1;
+            peep.rideTime = 0;
             peep.ride.update(position, forward);
           }
         }
       }
 
+      let swing = 0;
       if (peep.ride) {
+        const time = (peep.rideTime - peep.swingDelay) % peep.swingPeriod;
+        if (time > 0 && time < CHAIR_SWING_DURATION) {
+          const phase = Math.PI * time / CHAIR_SWING_DURATION;
+          const ease = Math.sin(phase) ** 2;
+          swing = ease * Math.sin(2 * Math.PI * time / CHAIR_SWING_PERIOD);
+          kneePosition.copy(position).addScaledVector(forward, CHAIR_KNEE_FORWARD);
+        }
         marker.position.copy(position);
         marker.position.y += 0.35;
         skiPosition.copy(position).addScaledVector(forward, 0.42);
         skiPosition.y -= 0.46;
         up.set(0, 1, 0);
       } else {
-        const {route, lane, queueSlot} = peep;
+        const {route, queueSlot} = peep;
         const waiting = queueSlot >= 0;
         const distance = waiting
           ? Math.max(0, route.length - Math.floor(queueSlot / 3) * 1.8)
@@ -194,9 +267,13 @@ export function createPeeps(scene, map, lifts, boardPeep, {random = Math.random,
         sample(route, distance + 5, ahead);
         forward.subVectors(ahead, forward).normalize();
         sample(route, distance, position);
-        const offset = waiting ? (queueSlot % 3 - 1) * 0.85 : lane * Math.min(distance / 10, 1);
-        position.x += forward.z * offset;
-        position.z -= forward.x * offset;
+        const offset = waiting ? ((queueSlot + 1) % 3 - 1) * 0.85 : slopeOffset(peep, distance);
+        right.set(forward.z, 0, -forward.x);
+        position.addScaledVector(right, offset);
+        if (!waiting) {
+          const lateralChange = slopeOffset(peep, distance + 2) - slopeOffset(peep, distance - 2);
+          forward.addScaledVector(right, lateralChange / 4).normalize();
+        }
         position.y = map.height(position.x, position.z);
         map.normal(position.x, position.z, up);
         marker.position.copy(position);
@@ -209,12 +286,20 @@ export function createPeeps(scene, map, lifts, boardPeep, {random = Math.random,
       bodies.setMatrixAt(i, marker.matrix);
 
       right.crossVectors(up, forward).normalize();
+      if (peep.ride) up.multiplyScalar(CHAIR_SKI_COS).addScaledVector(forward, CHAIR_SKI_SIN);
       forward.crossVectors(right, up);
       skiRotation.makeBasis(right, up, forward);
-      skiRotation.setPosition(position.copy(skiPosition).addScaledVector(right, -SKI_SPACING));
-      skis.setMatrixAt(i * 2, skiRotation);
-      skiRotation.setPosition(position.copy(skiPosition).addScaledVector(right, SKI_SPACING));
-      skis.setMatrixAt(i * 2 + 1, skiRotation);
+      for (let side = -1; side <= 1; side += 2) {
+        position.copy(skiPosition).addScaledVector(right, side * SKI_SPACING);
+        if (swing) {
+          // Both knee pivots lie on the chair's lateral axis at the seat edge.
+          swingRotation.makeRotationAxis(right, CHAIR_SWING_ANGLE * side * swing);
+          position.sub(kneePosition).applyMatrix4(swingRotation).add(kneePosition);
+          skiRotation.makeBasis(right, up, forward).premultiply(swingRotation);
+        }
+        skiRotation.setPosition(position);
+        skis.setMatrixAt(i * 2 + (side + 1) / 2, skiRotation);
+      }
     }
     for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
   }

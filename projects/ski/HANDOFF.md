@@ -6,7 +6,7 @@ instanced pine trees, and ground-following skiing.
 
 ## Start here
 
-- Current version **v0.2.21**. Start with [app.mjs](app.mjs) for the runtime,
+- Current version **v0.2.22**. Start with [app.mjs](app.mjs) for the runtime,
   [ski-motion.mjs](ski-motion.mjs) for controls and physics, and
   [terrain.mjs](terrain.mjs) for terrain, lighting and tile updates.
 - The repository contains the generated browser assets. GIS tools and the
@@ -145,8 +145,13 @@ renderer skips tree batch updates and uses the canopy tint at all distances.
 [peeps.mjs](peeps.mjs) drives the same skier population on desktop and Quest.
 The saved Graphics → Peeps slider sets the total count in steps of one.
 At zero, the two instanced batches are hidden and there are no Peep pose updates.
-Torso-sized bodies stay upright with a visible gap above the skis. Peeps have
-varied colors, speeds and small lateral offsets.
+Torso-sized bodies stay upright with a visible gap above the skis. Peeps
+have varied colors and speeds. On snow, half follow a fixed lateral offset
+and half slalom with varied timing. Both stay within 6 m of the route
+centerline. Offsets taper to zero over the first and last 30 m of a route.
+A corridor sampled from the baked piste mask at startup narrows the
+offset on tight sections and centers Peeps on unmarked connectors.
+Body yaw and ski heading follow the lateral movement.
 The skis align to the piste-adjusted DEM normal under each Peep. No Peep
 collision, audio or shadows.
 
@@ -167,8 +172,11 @@ to avoiding an actual line. After a descent that returns to the same lift,
 the next descent leads elsewhere. At the base, Peeps wait in arrival order
 and use staggered positions along the final approach. The first waiting Peep
 snaps onto the loading chair when its far-side seat is free. Peeps share the
-chair's pose lookup and clock, including the player's speed boost, and
-reappear on snow at the summit arrival point.
+chair's pose lookup and clock, including the player's speed boost. Their
+ski tips point 8° down while seated. Riders occasionally swing their skis
+in opposite directions around fixed knee pivots at the front of the seat.
+The ski centers follow arcs, easing in and out over three cycles in
+6.9 seconds at staggered intervals. At the summit, Peeps reappear on snow at the arrival point.
 
 Desktop Chrome exercised rendering at 0, 24, 100 and 200 Peeps. Automated
 checks cover saved population, ski alignment, chair phase and speed boost,
@@ -517,7 +525,9 @@ The pass is skipped when either Shadows or Trees is off, or when settings
 hide the landscape. Baked ridge shadows are present in either mode.
 Quest frame time and refresh visibility still need headset testing.
 
-## Ski shadows
+## Player skis and shadows
+
+The player skis use one solid orange material.
 
 The terrain shader projects a soft capsule for each ski along the same
 sun direction. Ski position and pitch update every frame. The footprint

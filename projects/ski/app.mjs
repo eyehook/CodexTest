@@ -10,15 +10,15 @@ import {createTerrain, createTerrainMaterial} from './terrain.mjs?v=0.2.21';
 import {createBuildings} from './buildings.mjs?v=0.1.47';
 import {LiftMenu} from './lift-menu.mjs?v=0.1.5';
 import {createLiftModels} from './lift-models.mjs?v=0.2.14';
-import {createPeeps} from './peeps.mjs?v=0.2.14';
+import {createPeeps} from './peeps.mjs?v=0.2.22';
 import {SkiMotion, SkiSteering} from './ski-motion.mjs?v=0.1.86';
 import {SkiProfiler, CPU, RENDER, SHADOW, TREES, TERRAIN, CALLS, TRIANGLES,
   TREE_BUILDS, TILE_BUILDS} from './profiling.mjs?v=0.1.72';
 import {SkiAudio} from './ski-audio.mjs?v=0.1.69';
-import {createSkis} from './skis.mjs?v=0.1.58';
+import {createSkis} from './skis.mjs?v=0.2.22';
 import {createTrees, loadTreeHeights} from './trees.mjs?v=0.2.21';
-import {loadSettings, SkiSettings} from './settings.mjs?v=0.2.14';
-import {APP_VERSION} from './version.mjs?v=0.2.21';
+import {loadSettings, SkiSettings} from './settings.mjs?v=0.2.22';
+import {APP_VERSION} from './version.mjs?v=0.2.22';
 
 document.getElementById('version').textContent = `v${APP_VERSION}`;
 document.title = `Mount Snow v${APP_VERSION} · WebXR`;
@@ -68,7 +68,7 @@ async function start() {
   const {model: liftsModel, highlightNearestBase, boardChair, boardPeep, updateChairs} = createLiftModels(landscape, map, liftGroups);
   const buildingsModel = createBuildings(landscape, map, footprints);
   const liftDestinations = Object.values(liftGroups).flat();
-  const peeps = createPeeps(landscape, map, liftDestinations, boardPeep, {seedRide: boardPeep});
+  const peeps = createPeeps(landscape, map, liftDestinations, boardPeep, {seedRide: boardPeep, pistes: canopy.pistes});
   const startLift = liftDestinations.find(lift => lift.osmWay === 143874600); // Bluebird Express
   if (!startLift) throw new Error('Missing Bluebird Express starting destination');
   const liftClearings = liftDestinations.flatMap(lift => {

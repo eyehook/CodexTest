@@ -31,16 +31,10 @@ export function createSkis(rig, height, shadows = createSkiShadowUniforms()) {
   shape.closePath();
   const geometry = new THREE.ExtrudeGeometry(shape, {depth: THICKNESS, bevelEnabled: false, curveSegments: 4});
   geometry.rotateX(-Math.PI / 2);
-  const top = new THREE.MeshBasicMaterial({color: 0xd85831});
-  const side = new THREE.MeshBasicMaterial({color: 0x202a32});
-  const stripe = new THREE.MeshBasicMaterial({color: 0xf9e5c2});
-  const markerGeometry = new THREE.BoxGeometry(0.072, 0.004, 0.18);
+  const material = new THREE.MeshBasicMaterial({color: 0xd85831});
   const skis = [-1, 1].map(sign => {
-    const ski = new THREE.Mesh(geometry, [top, side]);
+    const ski = new THREE.Mesh(geometry, material);
     ski.position.x = sign * SEPARATION / 2;
-    const band = new THREE.Mesh(markerGeometry, stripe);
-    band.position.set(0, THICKNESS + 0.002, -0.4);
-    ski.add(band);
     pair.add(ski);
     return ski;
   });

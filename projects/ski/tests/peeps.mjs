@@ -80,6 +80,40 @@ test('Peeps switch between snow and chairs and release seats when disabled', () 
   position.setFromMatrixPosition(matrix);
   assert.ok(position.distanceTo(new THREE.Vector3(99.86, 9.54, 200.42)) < 1e-5);
   assert.ok(seatedTorsoBottom - position.y > 0.5);
+  for (const ski of [0, 1]) {
+    skis.getMatrixAt(ski, matrix);
+    const tip = new THREE.Vector3(0, 0, 0.825).applyMatrix4(matrix);
+    const tail = new THREE.Vector3(0, 0, -0.825).applyMatrix4(matrix);
+    assert.ok(tip.z > tail.z);
+    assert.ok(Math.abs(tail.y - tip.y - 1.65 * Math.sin(8 * Math.PI / 180)) < 1e-5);
+  }
+
+  const offsets = [];
+  const knee = new THREE.Vector3(0, chair.y, chair.z + 0.325);
+  const restRadius = Math.hypot(0.46, 0.42 - 0.325);
+  const left = new THREE.Vector3(), right = new THREE.Vector3();
+  for (let step = 0; step < 160; step++) {
+    peeps.update(0.1);
+    skis.getMatrixAt(0, matrix);
+    left.setFromMatrixPosition(matrix);
+    skis.getMatrixAt(1, matrix);
+    right.setFromMatrixPosition(matrix);
+    for (const ski of [left, right]) {
+      assert.ok(Math.abs(Math.hypot(ski.y - knee.y, ski.z - knee.z) - restRadius) < 1e-5);
+    }
+    offsets.push(right.z - left.z);
+  }
+  assert.equal(offsets[0], 0);
+  assert.equal(offsets.at(-1), 0);
+  assert.ok(Math.min(...offsets) < -0.25);
+  assert.ok(Math.max(...offsets) > 0.25);
+  assert.ok(offsets.every(offset => Math.abs(offset) < 0.45));
+  const firstMotion = offsets.findIndex(offset => Math.abs(offset) > 0.001);
+  const lastMotion = offsets.findLastIndex(offset => Math.abs(offset) > 0.001);
+  assert.ok(Math.abs(offsets[firstMotion]) < 0.03);
+  assert.ok(Math.abs(offsets[lastMotion]) < 0.03);
+  const directions = offsets.filter(offset => Math.abs(offset) > 0.001).map(Math.sign);
+  assert.equal(directions.filter((direction, i) => direction !== directions[i - 1]).length, 6);
 
   arrived = true;
   peeps.update(0);
@@ -238,4 +272,45 @@ test('population changes reseed across slopes and distinct uphill chairs at the 
   peeps.setCount(0);
   assert.equal(bodies.visible, false);
   peeps.dispose();
+});
+
+test('slope spread tapers at lifts, and only half the Peeps vary their offset mid-run', () => {
+  const scene = new THREE.Scene(), narrowScene = new THREE.Scene();
+  const options = {random: () => 0.75};
+  const peeps = createPeeps(scene, map, lifts, () => null, options);
+  const narrow = createPeeps(narrowScene, map, lifts, () => null, {
+    ...options, pistes: {mask: new Uint8Array(), columns: 0, rows: 0, spacingMeters: 2},
+  });
+  const bodies = scene.getObjectByName('Peep bodies');
+  const narrowBodies = narrowScene.getObjectByName('Peep bodies');
+  const matrix = new THREE.Matrix4();
+  const positionAt = (mesh, index) => {
+    mesh.getMatrixAt(index, matrix);
+    return new THREE.Vector2(matrix.elements[12], matrix.elements[14]);
+  };
+  const offset = index => positionAt(bodies, index).distanceTo(positionAt(narrowBodies, index));
+  peeps.setCount(2);
+  narrow.setCount(2);
+  peeps.update(0);
+  narrow.update(0);
+  assert.ok(offset(0) > 0 && offset(0) < 3);
+
+  const slalomOffsets = [];
+  for (let i = 0; i < 8; i++) {
+    peeps.update(2);
+    narrow.update(2);
+    assert.ok(Math.abs(offset(0) - 3) < 0.001);
+    slalomOffsets.push(offset(1));
+  }
+  assert.ok(Math.max(...slalomOffsets) < 6.001);
+  assert.ok(Math.max(...slalomOffsets) - Math.min(...slalomOffsets) > 2);
+
+  peeps.update(1000);
+  narrow.update(1000);
+  for (let i = 0; i < 2; i++) {
+    const [x, z] = PEEP_ROUTES[i].points.at(-1);
+    assert.ok(positionAt(bodies, i).distanceTo(new THREE.Vector2(x, z)) < 0.001);
+  }
+  peeps.dispose();
+  narrow.dispose();
 });
