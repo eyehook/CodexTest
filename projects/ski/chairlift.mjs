@@ -18,13 +18,15 @@ export function chairGeometry() {
     pieces.push(geometry);
   }
   const steel = 0x657480;
-  part(0, -0.65, -0.23, 0.09, 1.3, 0.09, steel);
+  // Embed the frame ends in their adjoining pieces, with the outer faces
+  // offset so the instanced mesh has no competing surfaces at the joints.
+  part(0, -0.67, -0.23, 0.09, 1.26, 0.09, steel);
   part(0, -0.05, -0.11, 0.12, 0.1, 0.36, steel);
   part(0, -SEAT_DROP, 0.04, 1.52, 0.14, 0.65, 0x29455a);
-  part(0, -1.3, -0.23, 1.52, 0.09, 0.09, steel);
+  part(0, -1.3, -0.23, 1.52, 0.09, 0.12, steel);
   for (const side of [-1, 1]) {
-    part(side * 0.72, -1.85, -0.23, 0.08, 1.1, 0.08, steel);
-    part(side * 0.365, -2.08, -0.25, 0.70, 0.51, 0.12, 0x385b71);
+    part(side * 0.70, -1.85, -0.23, 0.08, 1.1, 0.06, steel);
+    part(side * 0.365, -2.09, -0.25, 0.70, 0.53, 0.12, 0x385b71);
   }
   return mergeGeometries(pieces);
 }

@@ -2,7 +2,35 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import * as THREE from '../../../shared/vendor/three-r180/three.module.js';
+import {chairGeometry} from '../chairlift.mjs';
 import {createLiftModels} from '../lift-models.mjs';
+
+test('chair joints have no overlapping faces on nearly the same plane', () => {
+  const geometry = chairGeometry();
+  const {position, normal} = geometry.attributes;
+  const point = new THREE.Vector3();
+  const facing = new THREE.Vector3();
+  const faces = [];
+  // The merged geometry retains the four vertices of each box face.
+  for (let i = 0; i < position.count; i += 4) {
+    const box = new THREE.Box3();
+    for (let j = 0; j < 4; j++) box.expandByPoint(point.fromBufferAttribute(position, i + j));
+    facing.fromBufferAttribute(normal, i);
+    const axis = facing.toArray().findIndex(value => value !== 0);
+    faces.push({box, axis});
+  }
+  for (const [index, a] of faces.entries()) {
+    for (const b of faces.slice(index + 1)) {
+      if (a.axis !== b.axis) continue;
+      const planeGap = Math.abs(a.box.min.getComponent(a.axis) - b.box.min.getComponent(a.axis));
+      const overlapsOnPlane = [0, 1, 2].filter(axis => axis !== a.axis).every(axis =>
+        Math.min(a.box.max.getComponent(axis), b.box.max.getComponent(axis)) -
+        Math.max(a.box.min.getComponent(axis), b.box.min.getComponent(axis)) > 0.0001);
+      assert.ok(planeGap >= 0.008 || !overlapsOnPlane, `Overlapping chair faces on axis ${a.axis}`);
+    }
+  }
+  geometry.dispose();
+});
 
 test('mapped routes retain their supports and terminals in spatially batched meshes', () => {
   const groups = JSON.parse(readFileSync(new URL('../data/mount-snow-lifts.json', import.meta.url)));

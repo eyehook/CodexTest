@@ -6,7 +6,7 @@ instanced pine trees, and ground-following skiing.
 
 ## Start here
 
-- Current version **v0.2.22**. Start with [app.mjs](app.mjs) for the runtime,
+- Current version **v0.2.38**. Start with [app.mjs](app.mjs) for the runtime,
   [ski-motion.mjs](ski-motion.mjs) for controls and physics, and
   [terrain.mjs](terrain.mjs) for terrain, lighting and tile updates.
 - The repository contains the generated browser assets. GIS tools and the
@@ -38,11 +38,12 @@ Quest Browser. Both modes start at the Bluebird Express teleport destination,
   the trigger to choose a tab on the left or change a setting. **Graphics → Trees**
   toggles individual pine models. With Trees off, the green canopy tint
   is visible at every distance. **Graphics →
-  Shadows** enables local pine and ski shadows. **Graphics → Trails**
+  Shadows** enables baked pine shadows and live ski shadows. **Graphics → Trails**
   toggles the blue piste overlay. **Graphics → Peeps** sets the skier
   population from 0 to 200, defaulting to 100. **VR → Height
   Offset** raises the tracked view and hands by 0–2 m in 0.05 m steps for
-  seated play. **Audio → Ski Volume** sets the ski mix level. **Audio → Wind
+  seated play. Chairlift boarding suspends Height Offset until you leave the
+  chair. **Audio → Ski Volume** sets the ski mix level. **Audio → Wind
   Volume** sets the procedural wind level. **Audio → Ambient Volume** sets the
   pine forest bed. Ski and Ambient default to 35%, Wind defaults to 50%, and
   all three adjust in 5% steps. Preferences load on startup and apply when the menu closes.
@@ -146,7 +147,9 @@ renderer skips tree batch updates and uses the canopy tint at all distances.
 The saved Graphics → Peeps slider sets the total count in steps of one.
 At zero, the two instanced batches are hidden and there are no Peep pose updates.
 Torso-sized bodies stay upright with a visible gap above the skis. Peeps
-have varied colors and speeds. On snow, half follow a fixed lateral offset
+have varied colors and speeds. Body colors use half the original palette’s linear
+brightness. Each skier receives a random saturation when created and keeps it while
+skiing and riding lifts. The saturation blend preserves each color’s luminance. On snow, half follow a fixed lateral offset
 and half slalom with varied timing. Both stay within 6 m of the route
 centerline. Offsets taper to zero over the first and last 30 m of a route.
 A corridor sampled from the baked piste mask at startup narrows the
@@ -197,10 +200,9 @@ two-second average. The longest interval also appears separately. **Reset** clea
 and worsts while the menu is open. Closing the menu resumes collection
 without repeating a completed warm-up.
 
-CPU frame time includes the main render call and any pine-shadow refresh.
-The render timings measure CPU time spent in those calls, including driver
-waits. The tree, terrain, and pine-shadow rows average frames where those
-systems did work. Draws and triangles count the main pass. Chunk and tile
+CPU frame time includes the main render call. The render row measures CPU
+time spent in that call, including driver waits. The tree and terrain rows
+average frames where those systems did work. Draws and triangles count the main pass. Chunk and tile
 counts describe the corresponding streaming calls. An empty value means
 there were no matching samples in the window. There is no GPU timer or capture
 export in this version.
@@ -274,11 +276,11 @@ The shader grades elevation from blue-gray low terrain to bright snow at
 high elevations. DEM normals shade slopes, and a 4 m baked visibility texture
 adds ridge shadows from a fixed winter-noon sun due south at 35° elevation.
 The [sunlight manifest](data/mount-snow-sun.json) supplies the direction for
-the terrain, pine and ski shaders. Terrain lighting uses cooler
+the terrain and ski shaders and the pine-shadow bake. Terrain lighting uses cooler
 sky fill at 80% and direct sun at 115% of the v0.1.73 levels. The trail mask
 blends pale blue (`#B8DDEB`) into the snow before lighting, so trails inherit
-slope shading and distance haze across all LODs. A mipmapped procedural snow
-texture adds meter-scale patches and finer grain across terrain tiles and pistes.
+slope shading and distance haze across all LODs. A mipmapped, repeating detail texture adds meter-scale patches and finer
+grain across the terrain surface, including pistes and exposed rock.
 Near the viewer, forest ground uses the snow palette.
 From 750 m to 800 m, the shader blends in a muted gray-green canopy tint (`#465743`)
 matched to the pine palette as individual trees fade out.
@@ -286,12 +288,16 @@ matched to the pine palette as individual trees fade out.
 Exposed charcoal rock replaces snow on steep terrain outside mapped pistes.
 Run `node projects/ski/bake-rock.mjs` after changing the DEM, piste mask, or
 the bake's internal configuration. It samples the adjusted 1 m DEM normals
-on the 2 m piste grid and bakes the 20–30° slope blend, 12 m coherent noise
-at 0.35 strength, and an 8 m feather outside a one-cell piste margin.
-The bake packs original piste bytes and rock coverage into one mipmapped
-RG texture. Trees use the original piste bytes extracted at startup. The
+on the 2 m piste grid and bakes the 20–25° slope blend, 12 m coherent noise
+at 0.35 strength. It drops isolated coverage peaks and softens the remaining
+mask with a weighted 3×3 filter before applying the 8 m feather outside a
+one-cell piste margin.
+The rock bake packs original piste bytes and rock coverage into an RG asset
+for the terrain bake. Trees and Peeps use the original piste bytes extracted
+from the final terrain texture at startup. The
 shader guards against coarse rock mip bleed even with the trail overlay off.
-The baked coverage blends textured snow into a solid charcoal rock color.
+The baked coverage blends snow into charcoal rock (`#494A4E`) before applying
+the shared detail texture.
 Rock shares the snow lighting, shadows and haze.
 
 ## Sky and atmospheric perspective
@@ -301,7 +307,8 @@ horizon-to-zenith sky and distance haze on terrain, trees, lifts and buildings.
 The full-screen triangle uses each render eye's inverse projection.
 Mount Snow uses the same sky palette and 90–950 m atmospheric blend,
 with a height scale adjusted for the DEM's absolute elevations and a
-1,000–3,000 m final visibility fade into the sky.
+1,000–3,000 m final visibility fade into the sky. The camera far plane follows the fog end,
+so the renderer culls tiles wholly beyond 3,000 m of view depth.
 Settings hide the sky with the landscape. Hands, skis and menus are outside
 the atmosphere hook.
 
@@ -332,6 +339,8 @@ Rasterio, NumPy and Shapely and run the scripts under `projects/ski/`:
    the base grid or piste mask.
 4. `bake-canopy.py`, `bake-lifts.py` and `bake-buildings.py` rebuild their
    respective assets from the source inputs described below.
+5. Run `node projects/ski/bake-rock.mjs` and then `node projects/ski/bake-terrain.mjs`
+   to pack the surface and static shadows.
 
 The cached native crops correspond to the current footprint. Use a fresh
 crop when changing the footprint.
@@ -421,7 +430,8 @@ lifts in 1,024 m cells. Each piece is assigned by its center, and bounds include
 the full geometry of spans that cross cell edges. Desktop Chromium profiling at
 four headings each near the Bluebird spawn and base reduced lift draws by 6–18
 per frame. Quest frame time still needs measurement. Moving chairs are instanced per lift.
-All chairlifts share one double-seat geometry. The vertex shader samples a
+All chairlifts share one double-seat geometry. Frame and seat joints use
+recessed faces to avoid depth flicker. The vertex shader samples a
 closed distance-indexed pose texture baked at startup. Animation updates a clock per chairlift and uploads no chair transforms.
 The ridden lift accumulates extra time while the right trigger is held,
 so its chairs retain their positions when the speed changes. The rider samples
@@ -486,10 +496,9 @@ corridors, including glades, are left available for visual comparison.
 ## Trees
 
 [trees.mjs](trees.mjs) uses three foliage tiers and a trunk nearby, and a
-square pyramid with a trunk beyond 200 m. Beyond 450 m the crown uses
-four triangles with an open base and no trunk. Both thresholds use the
-nearest chunk edge and padding for the snapped update grid. All three models reuse the same instance
-transforms and colors. Grid coordinates seed the position, height, crown radius, yaw and
+square pyramid with a trunk beyond 200 m. The threshold uses the nearest
+chunk edge and padding for the snapped update grid. Both models reuse the
+same instance transforms and colors. Grid coordinates seed the position, height, crown radius, yaw and
 color. A jittered 6 m grid gives each eligible cell a 50% spawn chance. The
 jittered position must have at least 25% lidar canopy coverage in its 2 m
 cell. Tree height is 1.5 times the lidar-derived height with ±15% variation.
@@ -503,27 +512,28 @@ for the trees and terrain canopy mask.
 
 Trees are instanced in frustum-culled 96 m chunks. Chunks near the viewer
 stay resident and rebuild deterministically when revisited. Missing chunks
-build nearest-first, up to six per update with a 1 ms soft build budget. A
-new snapped viewer position replaces stale queued work. A world-stable
+build together when the snapped viewer position changes. A world-stable
 dither fades trees from 750 m to 800 m horizontally, with opaque depth writes.
 No tree collision. A fully eligible 800 m radius
 would average roughly 27,925 trees before frustum culling. Actual Quest frame
 time and the visual fade still need headset testing.
 
-## Pine-cast shadows
+## Baked terrain and pine shadows
 
-[pine-shadows.mjs](pine-shadows.mjs) reuses the streamed pine batches in one
-orthographic depth map aligned with the same winter-noon sun as the terrain
-bake. The 2048² map is allocated on first use and refreshes after 8 m of
-horizontal movement. When streamed changes intersect the shadow camera,
-the map also refreshes as the nearby trees finish and as the remaining queue
-settles. Both eyes share the result. Where pines block direct sunlight, the terrain's
-sky fill shifts toward blue. Terrain's direct light
-receives pine shadows using four bilinearly weighted depth comparisons,
-fully through 180 m and fading out at 200 m.
-The pass is skipped when either Shadows or Trees is off, or when settings
-hide the landscape. Baked ridge shadows are present in either mode.
-Quest frame time and refresh visibility still need headset testing.
+Run `node projects/ski/bake-terrain.mjs` after changing the adjusted DEM,
+piste/rock or ridge-shadow assets, pine geometry or placement, buildings, or
+lift clearings. Rebuild any changed source assets first. The baker reuses the
+renderer's detailed pine mesh and placement rules. It rasterizes pines along
+the winter-noon sun rays, then samples their coverage onto the same 2 m grid
+as the piste and rock masks. The generated
+[terrain texture](data/mount-snow-terrain.rgba8.gz) packs piste coverage, rock
+coverage, ridge visibility and pine occlusion into RGBA. The browser uses
+mipmaps and up to 4× anisotropic filtering for downhill views.
+
+The shader applies the snow and rock palettes, repeating surface grain, canopy
+tint, and haze. Baked pine shadows shade the entire terrain when Trees and
+Shadows are enabled. Ridge shadows are always present. The player skis
+still cast live shadows.
 
 ## Player skis and shadows
 
@@ -541,13 +551,15 @@ even when Trees is off.
 - Run `node --test projects/ski/tests/*.mjs` for the focused Ski suite and
   the complete root suite before pushing. Ski tests cover terrain seams
   and buffer reuse, deterministic tree placement and clearance from pistes
-  and buildings, shadow refresh and render-state restoration, settings, lift
-  destinations, mapped pylon placement, chair selection and summit timing,
-  steering, braking, pole pushes,
+  and buildings, settings, lift destinations, mapped pylon placement,
+  chair geometry and boarding, summit timing, steering, braking, pole pushes,
   tuck height, and takeoff and landing.
-- Desktop Chrome rendered the real terrain, trees, ski and pine shadows,
-  and the sky. It exercised walking and skiing. The 2048² pass was checked with Shadows on and off before the filter change. Chrome also loaded the mapped-pylon and
-  building models and exercised turning and walking.
+- Desktop Chrome rendered the baked terrain with pine shadows toggled on and
+  off, and the updated chair mesh from four angles. On Quest, check the seat
+  joints while boarding and riding, and inspect the rock transitions up close.
+- Earlier desktop Chrome checks rendered the real terrain, trees, ski and pine shadows,
+  and the sky. It exercised walking and skiing. Chrome also loaded the
+  mapped-pylon and building models and exercised turning and walking.
 - Desktop Chrome rendered the resort and controlled slopes at 25°, 45°,
   65° and 85° with the initial exposed-rock shader. Quest performance is unmeasured.
   For a comparison, use the Debug panel after warm-up on the same route
@@ -567,8 +579,8 @@ even when Trees is off.
 - At the Bluebird summit starting view (720 × 480 headless desktop Chrome),
   the new meshes submitted 134,144 terrain and 46,910 tree triangles, down
   from 146,368 and 88,952, with the same 190 terrain and 91 tree draws.
-  Check forest arrival, four-tap shadow softness and distant crowns from a
-  chairlift on Quest.
+  Check forest arrival, shadow softness at shallow viewing angles, and distant
+  crowns from a chairlift on Quest.
 - Desktop Chrome verified the Bluebird Express starting view. All 19 baked
   arrivals were checked against rendered buildings, lift geometry and pine
   crowns.

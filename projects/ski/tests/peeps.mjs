@@ -37,6 +37,31 @@ test('Peeps use the opposite seat on the animated chair and follow its boost', (
   assert.equal(peep.update(peepSeat, forward), true);
 });
 
+test('Peeps get a random saturation at creation and retain it while skiing', () => {
+  const scene = new THREE.Scene();
+  let sample = 0.25;
+  const peeps = createPeeps(scene, map, lifts, () => null, {random: () => sample});
+  const bodies = scene.getObjectByName('Peep bodies');
+  const base = new THREE.Color(0xfc4242).multiplyScalar(0.5);
+  const gray = new THREE.Color().setScalar(0.2126 * base.r + 0.7152 * base.g + 0.0722 * base.b);
+  const color = new THREE.Color();
+  const expectSaturation = saturation => {
+    const expected = gray.clone().lerp(base, saturation);
+    bodies.getColorAt(0, color);
+    assert.ok(Math.hypot(color.r - expected.r, color.g - expected.g, color.b - expected.b) < 1e-6);
+  };
+  peeps.setCount(1);
+  expectSaturation(0.25);
+  sample = 0.75;
+  peeps.update(0.1);
+  peeps.setCount(1);
+  expectSaturation(0.25);
+  peeps.setCount(0);
+  peeps.setCount(1);
+  expectSaturation(0.75);
+  peeps.dispose();
+});
+
 test('Peeps switch between snow and chairs and release seats when disabled', () => {
   const scene = new THREE.Scene();
   const chair = new THREE.Vector3(100, 10, 200);

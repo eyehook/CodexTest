@@ -1,5 +1,5 @@
-import {MAX_PEEPS} from './peeps.mjs?v=0.2.22';
-import {METRICS} from './profiling.mjs?v=0.1.72';
+import {MAX_PEEPS} from './peeps.mjs?v=0.2.37';
+import {METRICS} from './profiling.mjs?v=0.2.32';
 import * as THREE from '../../shared/vendor/three-r180/three.module.js';
 import {ButtonEdges} from '../../shared/xr/input.mjs';
 import {ControlModel} from '../../shared/ui/controls.mjs';
@@ -13,16 +13,16 @@ const DEFAULT_PEEPS = 100;
 const DEFAULT_SKI_VOLUME = 0.35;
 const DEFAULT_WIND_VOLUME = 0.5;
 const DEFAULT_AMBIENT_VOLUME = 0.35;
-const readVolume = (value, fallback) =>
+const readFraction = (value, fallback) =>
   Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : fallback;
 
 export function loadSettings(storage) {
   try {
     const value = JSON.parse((storage ?? globalThis.localStorage)?.getItem(STORAGE_KEY) ?? 'null');
     return {
-      skiVolume: readVolume(value?.skiVolume, DEFAULT_SKI_VOLUME),
-      windVolume: readVolume(value?.windVolume, DEFAULT_WIND_VOLUME),
-      ambientVolume: readVolume(value?.ambientVolume, DEFAULT_AMBIENT_VOLUME),
+      skiVolume: readFraction(value?.skiVolume, DEFAULT_SKI_VOLUME),
+      windVolume: readFraction(value?.windVolume, DEFAULT_WIND_VOLUME),
+      ambientVolume: readFraction(value?.ambientVolume, DEFAULT_AMBIENT_VOLUME),
       trees: typeof value?.trees === 'boolean' ? value.trees : true,
       shadows: value?.shadows !== false,
       trails: value?.trails === true,

@@ -1,24 +1,23 @@
 import * as THREE from '../../shared/vendor/three-r180/three.module.js';
 import {ButtonEdges, buttonValue, readMovementAxes} from '../../shared/xr/input.mjs';
-import {createPineShadows} from './pine-shadows.mjs?v=0.2.21';
 import {ForestAmbience, bindForestAudio} from '../hike/forest-audio.mjs?v=2';
 import {Atmosphere, ATMOSPHERE} from '../hike/atmosphere.mjs?v=1';
 import {Locomotion} from '../../shared/xr/locomotion.mjs';
 import {XRFrameState} from '../../shared/xr/session.mjs';
 import {loadHeightmap} from './heightmap.mjs?v=0.2.5';
-import {createTerrain, createTerrainMaterial} from './terrain.mjs?v=0.2.21';
+import {createTerrain, createTerrainMaterial} from './terrain.mjs?v=0.2.36';
 import {createBuildings} from './buildings.mjs?v=0.1.47';
 import {LiftMenu} from './lift-menu.mjs?v=0.1.5';
-import {createLiftModels} from './lift-models.mjs?v=0.2.14';
-import {createPeeps} from './peeps.mjs?v=0.2.22';
+import {createLiftModels} from './lift-models.mjs?v=0.2.38';
+import {createPeeps} from './peeps.mjs?v=0.2.37';
 import {SkiMotion, SkiSteering} from './ski-motion.mjs?v=0.1.86';
-import {SkiProfiler, CPU, RENDER, SHADOW, TREES, TERRAIN, CALLS, TRIANGLES,
-  TREE_BUILDS, TILE_BUILDS} from './profiling.mjs?v=0.1.72';
+import {SkiProfiler, CPU, RENDER, TREES, TERRAIN, CALLS, TRIANGLES,
+  TREE_BUILDS, TILE_BUILDS} from './profiling.mjs?v=0.2.32';
 import {SkiAudio} from './ski-audio.mjs?v=0.1.69';
 import {createSkis} from './skis.mjs?v=0.2.22';
-import {createTrees, loadTreeHeights} from './trees.mjs?v=0.2.21';
-import {loadSettings, SkiSettings} from './settings.mjs?v=0.2.22';
-import {APP_VERSION} from './version.mjs?v=0.2.22';
+import {createTrees, loadTreeHeights, treeLiftClearings} from './trees.mjs?v=0.2.32';
+import {loadSettings, SkiSettings} from './settings.mjs?v=0.2.37';
+import {APP_VERSION} from './version.mjs?v=0.2.38';
 
 document.getElementById('version').textContent = `v${APP_VERSION}`;
 document.title = `Mount Snow v${APP_VERSION} · WebXR`;
@@ -44,6 +43,7 @@ async function start() {
   const {material, canopy} = await createTerrainMaterial(map.metadata, pistes);
   await loadTreeHeights(canopy);
   const renderer = new THREE.WebGLRenderer({antialias: true});
+  material.uniforms.surfaceMask.value.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.xr.enabled = true;
   renderer.xr.setReferenceSpaceType('local-floor');
@@ -55,7 +55,7 @@ async function start() {
     ...ATMOSPHERE,
     heightScale: map.metadata.minimumElevationMeters + ATMOSPHERE.heightScale,
   });
-  const camera = new THREE.PerspectiveCamera(65, 1, 0.18, 8000);
+  const camera = new THREE.PerspectiveCamera(65, 1, 0.18, scene.fog.far);
   const rig = new THREE.Group();
   const heightRig = new THREE.Group();
   const landscape = new THREE.Group();
@@ -71,13 +71,8 @@ async function start() {
   const peeps = createPeeps(landscape, map, liftDestinations, boardPeep, {seedRide: boardPeep, pistes: canopy.pistes});
   const startLift = liftDestinations.find(lift => lift.osmWay === 143874600); // Bluebird Express
   if (!startLift) throw new Error('Missing Bluebird Express starting destination');
-  const liftClearings = liftDestinations.flatMap(lift => {
-    const [x, z] = lift.route[0];
-    return [{x, z, radius: 3}, {x: lift.upper.x, z: lift.upper.z, radius: 10}];
-  });
-  const shadows = createPineShadows(scene, renderer, material, map.metadata);
   const trees = createTrees(landscape, map, canopy, material.uniforms.canopyViewer, footprints,
-    liftClearings, shadows.intersectsCaster);
+    treeLiftClearings(liftDestinations));
   atmosphere.apply(material);
   liftsModel.traverse(object => { if (object.material) atmosphere.apply(object.material); });
   atmosphere.apply(buildingsModel.material);
@@ -87,7 +82,6 @@ async function start() {
   addEventListener('pagehide', event => {
     if (event.persisted) return;
     atmosphere.dispose();
-    shadows.dispose();
     peeps.dispose();
   });
   const profiler = new SkiProfiler();
@@ -231,6 +225,7 @@ async function start() {
     trees.group.visible = preferences.trees;
     material.uniforms.showTreeModels.value = preferences.trees;
     material.uniforms.showTrails.value = preferences.trails;
+    material.uniforms.pineShadowsEnabled.value = preferences.shadows && preferences.trees;
     peeps.setCount(preferences.peeps);
     landscape.visible = !settings.visible;
     scene.background = settings.visible ? black : atmosphere.horizon;
@@ -405,19 +400,15 @@ async function start() {
       highlightLiftAtHead(desktopView);
     }
     const viewer = session ? trackedView : desktopView;
-    heightRig.position.y = ski.viewOffset(session ? preferences.heightOffset : 0, viewer.position.y);
+    heightRig.position.y = ride ? 0
+      : ski.viewOffset(session ? preferences.heightOffset : 0, viewer.position.y);
     skis.update(viewer, ski, !settings.visible && !ride, preferences.shadows, dt);
     if (!settings.visible) peeps.update(dt);
-    const shadowViewer = material.uniforms.canopyViewer.value;
     const measure = gameplay && ready;
-    const shadowStart = measure ? performance.now() : 0;
-    const shadowRefreshed = shadows.update(preferences.shadows && preferences.trees && !settings.visible,
-      shadowViewer.x, shadowViewer.y, trees.shadowRevision);
     const renderStart = measure ? performance.now() : 0;
     renderer.render(scene, camera);
     if (measure) {
       const end = performance.now();
-      if (shadowRefreshed) profiler.values[SHADOW] = renderStart - shadowStart;
       profiler.values[CPU] = end - frameStart;
       profiler.values[RENDER] = end - renderStart;
       profiler.values[CALLS] = renderer.info.render.calls;

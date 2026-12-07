@@ -122,8 +122,6 @@ export function createPeeps(scene, map, lifts, boardPeep, {random = Math.random,
   const kneePosition = new THREE.Vector3();
   const skiRotation = new THREE.Matrix4(), swingRotation = new THREE.Matrix4();
   const marker = new THREE.Object3D();
-  const color = new THREE.Color();
-
   function routeWeight(route, avoidRepeat) {
     if (route.end === avoidRepeat) return 0;
     const {approaching, queue} = bases.get(route.end);
@@ -158,6 +156,8 @@ export function createPeeps(scene, map, lifts, boardPeep, {random = Math.random,
     }
     people.length = 0;
     needsSeeding = Boolean(seedRide) && count >= 2;
+    const color = new THREE.Color();
+    const gray = new THREE.Color();
     for (let index = 0; index < count; index++) {
       const slopeIndex = needsSeeding ? index - Math.floor((index + 1) / 3) : index;
       const route = routes[slopeIndex % routes.length];
@@ -176,9 +176,11 @@ export function createPeeps(scene, map, lifts, boardPeep, {random = Math.random,
         ride: null, queueSlot: -1, rideTime: 0, swingDelay: 2.5 + 8 * swingPhase,
         swingPeriod: 14 + 9 * swingPhase});
       bases.get(route.end).approaching++;
-      bodies.setColorAt(index, color.setHex(COLORS[index % COLORS.length]));
+      color.setHex(COLORS[index % COLORS.length]).multiplyScalar(0.5);
+      gray.setScalar(0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b);
+      bodies.setColorAt(index, gray.lerp(color, random()));
     }
-    if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true;
+    if (count > 0) bodies.instanceColor.needsUpdate = true;
     bodies.count = count;
     skis.count = count * 2;
     bodies.visible = skis.visible = count > 0;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {SkiProfiler, CPU, FRAME, SHADOW} from '../profiling.mjs';
+import {SkiProfiler, CPU, FRAME, TREES} from '../profiling.mjs';
 
 function warmUp(profiler) {
   profiler.finishFrame(0);
@@ -35,11 +35,11 @@ test('rolling measurements age out while lifetime worsts and sparse sample peaks
   for (let i = 0; i <= 40; i++) {
     profiler.beginFrame();
     profiler.values[CPU] = 5;
-    if (i === 5) profiler.values[SHADOW] = 12;
+    if (i === 5) profiler.values[TREES] = 12;
     profiler.finishFrame(5000 + i * 50);
   }
   assert.equal(profiler.formatFps(), '20.0 / 20.0');
-  assert.equal(profiler.format(SHADOW), '12.00 / 12.00 ms');
+  assert.equal(profiler.format(TREES), '12.00 / 12.00 ms');
   for (let i = 1; i <= 80; i++) {
     profiler.beginFrame();
     profiler.values[CPU] = 2;
@@ -47,7 +47,7 @@ test('rolling measurements age out while lifetime worsts and sparse sample peaks
   }
   assert.equal(profiler.formatFps(), '40.0 / 20.0');
   assert.equal(profiler.format(CPU), '2.00 / 5.00 ms');
-  assert.equal(profiler.format(SHADOW), '— / 12.00 ms');
+  assert.equal(profiler.format(TREES), '— / 12.00 ms');
 });
 
 test('pauses exclude elapsed wall time and retain the first resumed CPU sample', () => {

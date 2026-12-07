@@ -6,7 +6,6 @@ export const METRICS = [
   {id: 'frame', label: 'Frame interval', unit: 'ms'},
   {id: 'cpu', label: 'CPU frame', unit: 'ms'},
   {id: 'render', label: 'Main render CPU', unit: 'ms'},
-  {id: 'shadow', label: 'Pine shadow CPU', unit: 'ms'},
   {id: 'trees', label: 'Tree streaming CPU', unit: 'ms'},
   {id: 'terrain', label: 'Terrain LOD CPU', unit: 'ms'},
   {id: 'calls', label: 'Main draw calls', unit: ''},
@@ -16,7 +15,7 @@ export const METRICS = [
 ];
 
 const STRIDE = METRICS.length;
-export const [FRAME, CPU, RENDER, SHADOW, TREES, TERRAIN, CALLS, TRIANGLES, TREE_BUILDS, TILE_BUILDS] =
+export const [FRAME, CPU, RENDER, TREES, TERRAIN, CALLS, TRIANGLES, TREE_BUILDS, TILE_BUILDS] =
   METRICS.map((_, index) => index);
 
 export class SkiProfiler {

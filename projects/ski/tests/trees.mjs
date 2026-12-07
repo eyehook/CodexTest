@@ -17,13 +17,6 @@ function canopy() {
   };
 }
 
-function settle(trees, x, z) {
-  for (let frame = 0; frame < 300; frame++) {
-    if (trees.update(x, z) === undefined) return;
-  }
-  assert.fail('Tree streaming did not settle');
-}
-
 test('the jittered canopy grid deterministically picks about 50% of eligible cells', () => {
   const data = canopy();
   const trees = [];
@@ -47,10 +40,7 @@ test('tree batches unload and reproduce their instance transforms when revisited
   const scene = new THREE.Scene();
   const map = {metadata: {columns: 1001, rows: 1001}, height: () => 500};
   const trees = createTrees(scene, map, canopy());
-  const firstBuild = trees.update(20, 20);
-  assert.ok(firstBuild > 0 && firstBuild <= 6);
-  settle(trees, 20, 20);
-  assert.equal(trees.shadowRevision, 2);
+  trees.update(20, 20);
   const firstChunk = trees.group.children[0];
   const initial = firstChunk.instanceMatrix.array.slice();
   const count = trees.group.children.length;
@@ -58,7 +48,7 @@ test('tree batches unload and reproduce their instance transforms when revisited
     new THREE.Vector3(20, 500, 20)) > 750));
   trees.update(980, 980);
   assert.equal(firstChunk.parent, null);
-  settle(trees, 20, 20);
+  trees.update(20, 20);
   const rebuilt = trees.group.children.find(mesh =>
     mesh.instanceMatrix.array[12] === initial[12] && mesh.instanceMatrix.array[14] === initial[14]);
   assert.ok(rebuilt);
@@ -97,7 +87,7 @@ test('streamed trees clear rotated building footprints, including overhanging cr
   ];
 
   const trees = createTrees(new THREE.Scene(), map, data, undefined, footprints);
-  settle(trees, 20, 20);
+  trees.update(20, 20);
   const matrix = new THREE.Matrix4();
   const firstChunk = trees.group.children[0];
   const roots = Array.from({length: firstChunk.count}, (_, i) => {
@@ -114,15 +104,13 @@ test('streamed trees clear rotated building footprints, including overhanging cr
 test('distant tree chunks switch to a pyramid and trunk without rebuilding instances', () => {
   const map = {metadata: {columns: 1001, rows: 1001}, height: () => 500};
   const trees = createTrees(new THREE.Scene(), map, canopy());
-  settle(trees, 20, 20);
+  trees.update(20, 20);
   const near = trees.group.children[0];
   const far = trees.group.children.find(mesh => mesh.boundingSphere.center.x > 270 &&
     mesh.boundingSphere.center.x < 360 && mesh.boundingSphere.center.z < 96);
   assert.ok(far);
   assert.equal(near.geometry.attributes.position.count / 3, 46);
   assert.equal(far.geometry.attributes.position.count / 3, 18);
-  const outer = trees.group.children.find(mesh => mesh.geometry.attributes.position.count === 12);
-  assert.ok(outer);
   const matrices = far.instanceMatrix;
   const colors = far.instanceColor;
 

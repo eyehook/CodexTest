@@ -9,7 +9,7 @@ test('settings load defaults, clamp stored heights, and round-trip preferences',
   const storage = {getItem: key => entries.get(key), setItem: (key, value) => entries.set(key, value)};
   assert.deepEqual(loadSettings(storage), {trees: true, shadows: true, trails: false, peeps: 100, heightOffset: 0, skiVolume: 0.35, windVolume: 0.5, ambientVolume: 0.35});
   assert.deepEqual(loadSettings({getItem: () => '{'}), loadSettings(storage));
-  saveSettings({trees: false, shadows: false, trails: true, peeps: 41, heightOffset: 1.25, skiVolume: 0.35, windVolume: 0.8, ambientVolume: 0.6}, storage);
+  saveSettings({trees: false, shadows: false, trails: true, peeps: 41, peepSaturation: 0.4, heightOffset: 1.25, skiVolume: 0.35, windVolume: 0.8, ambientVolume: 0.6}, storage);
   assert.deepEqual(loadSettings(storage), {trees: false, shadows: false, trails: true, peeps: 41, heightOffset: 1.25, skiVolume: 0.35, windVolume: 0.8, ambientVolume: 0.6});
   saveSettings({trees: 'false', peeps: 208, heightOffset: 8, skiVolume: -1, windVolume: 9, ambientVolume: 5}, storage);
   assert.deepEqual(loadSettings(storage), {trees: true, shadows: true, trails: false, peeps: 200, heightOffset: 2, skiVolume: 0, windVolume: 1, ambientVolume: 1});
@@ -76,6 +76,7 @@ test('B opens and commits the VR settings, including left tabs, checkbox and sli
   assert.equal(settings.draft.trails, true);
   click(944, 637);
   assert.equal(settings.draft.peeps, 200);
+  assert.deepEqual(settings.panel.visibleDefinitions.map(({id}) => id), ['trees', 'shadows', 'trails', 'peeps']);
   click(120, 244);
   assert.equal(settings.panel.section, 'VR');
   click(912, 223);
