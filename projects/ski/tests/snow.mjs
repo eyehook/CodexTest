@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as THREE from '../../../shared/vendor/three-r180/three.module.js';
+import {SnowCycle, Snowfall} from '../snow.mjs';
+
+test('Sometimes waits, fades in, snows, fades out and waits again', () => {
+  const samples = [0, 0.5, 1];
+  const cycle = new SnowCycle(() => samples.shift());
+  cycle.setMode('Sometimes');
+  cycle.update(44);
+  assert.equal(cycle.intensity, 0);
+  cycle.update(5);
+  assert.equal(cycle.intensity, 0.5);
+  cycle.setMode('Sometimes');
+  cycle.update(4);
+  assert.equal(cycle.intensity, 1);
+  cycle.update(64);
+  assert.equal(cycle.intensity, 0.5);
+  cycle.update(4);
+  assert.equal(cycle.intensity, 0);
+  cycle.update(119);
+  assert.equal(cycle.phase, 'clear');
+  cycle.update(5);
+  assert.equal(cycle.intensity, 0.5);
+});
+
+test('Always follows the current world-space view with static seeds and Never skips drawing', () => {
+  const scene = new THREE.Scene();
+  const snow = new Snowfall(scene);
+  const rig = new THREE.Group();
+  rig.position.set(30, 100, 20);
+  rig.rotation.y = Math.PI / 2;
+  const viewer = new THREE.Vector3(1, 1.1, -0.5);
+  snow.update(10, 'Never', viewer, rig, 0.4);
+  assert.equal(scene.children.length, 0);
+  snow.update(4, 'Always', viewer, rig, 0.4);
+  const [batch] = scene.children;
+  assert.equal(batch.material.transparent, false);
+  assert.equal(batch.material.depthWrite, true);
+  const {center, intensity} = batch.material.uniforms;
+  assert.equal(intensity.value, 0.5);
+  assert.ok(center.value.distanceTo(new THREE.Vector3(29.5, 101.5, 19)) < 1e-8);
+  const seeds = batch.geometry.attributes.position;
+  assert.equal(seeds.count, 12000);
+  rig.position.set(600, 80, 200);
+  snow.update(8, 'Always', viewer, rig, 0);
+  assert.equal(intensity.value, 1);
+  assert.ok(center.value.distanceTo(new THREE.Vector3(599.5, 81.1, 199)) < 1e-8);
+  assert.equal(batch.geometry.attributes.position, seeds);
+  assert.equal(seeds.version, 0);
+  snow.update(0, 'Never', viewer, rig, 0);
+  assert.equal(batch.visible, false);
+  snow.dispose();
+  assert.equal(scene.children.length, 0);
+});

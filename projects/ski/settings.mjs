@@ -1,4 +1,5 @@
 import {MAX_PEEPS} from './peeps.mjs?v=0.3.0';
+import {SNOW_MODES} from './snow.mjs?v=0.3.6';
 import {METRICS} from './profiling.mjs?v=0.2.32';
 import * as THREE from '../../shared/vendor/three-r180/three.module.js';
 import {ButtonEdges} from '../../shared/xr/input.mjs';
@@ -9,6 +10,7 @@ const STORAGE_KEY = 'mount-snow-settings';
 const B_BUTTON = 5;
 const HEIGHT_MAX = 2;
 const HEIGHT_STEP = 0.05;
+const DEFAULT_SNOW = 'Always';
 const DEFAULT_PEEPS = 200;
 const DEFAULT_SKI_VOLUME = 0.35;
 const DEFAULT_WIND_VOLUME = 0.5;
@@ -26,13 +28,14 @@ export function loadSettings(storage) {
       trees: typeof value?.trees === 'boolean' ? value.trees : true,
       shadows: value?.shadows !== false,
       trails: value?.trails === true,
+      snow: SNOW_MODES.includes(value?.snow) ? value.snow : DEFAULT_SNOW,
       peeps: Number.isFinite(value?.peeps)
         ? Math.round(THREE.MathUtils.clamp(value.peeps, 0, MAX_PEEPS)) : DEFAULT_PEEPS,
       heightOffset: Number.isFinite(value?.heightOffset)
         ? Math.max(0, Math.min(HEIGHT_MAX, value.heightOffset)) : 0,
     };
   } catch {
-    return {trees: true, shadows: true, trails: false, peeps: DEFAULT_PEEPS, heightOffset: 0,
+    return {trees: true, shadows: true, trails: false, snow: DEFAULT_SNOW, peeps: DEFAULT_PEEPS, heightOffset: 0,
       skiVolume: DEFAULT_SKI_VOLUME, windVolume: DEFAULT_WIND_VOLUME, ambientVolume: DEFAULT_AMBIENT_VOLUME};
   }
 }
@@ -96,6 +99,11 @@ export class SkiSettings {
       {id: 'peeps', kind: 'number', label: 'Peeps', group: 'Graphics',
         min: 0, max: MAX_PEEPS, step: 1, stepBase: 0,
         get: () => this.draft.peeps, set: value => { this.draft.peeps = value; }},
+      {id: 'snow', kind: 'number', label: 'Snow', group: 'Graphics',
+        min: 0, max: SNOW_MODES.length - 1, step: 1,
+        get: () => SNOW_MODES.indexOf(this.draft.snow),
+        set: value => { this.draft.snow = SNOW_MODES[value]; },
+        format: value => SNOW_MODES[value]},
       {id: 'heightOffset', kind: 'number', label: 'Height Offset', group: 'VR',
         min: 0, max: HEIGHT_MAX, step: HEIGHT_STEP, stepBase: 0,
         get: () => this.draft.heightOffset, set: value => { this.draft.heightOffset = value; },

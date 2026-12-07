@@ -6,7 +6,7 @@ instanced pine trees, and ground-following skiing.
 
 ## Start here
 
-- Current version **v0.3.1**. Start with [app.mjs](app.mjs) for the runtime,
+- Current version **v0.3.7**. Start with [app.mjs](app.mjs) for the runtime,
   [ski-motion.mjs](ski-motion.mjs) for controls and physics, and
   [terrain.mjs](terrain.mjs) for terrain, lighting and tile updates.
 - The repository contains the generated browser assets. GIS tools and the
@@ -40,7 +40,8 @@ Quest Browser. Both modes start at the Bluebird Express teleport destination,
   is visible at every distance. **Graphics →
   Shadows** enables baked pine shadows and live ski shadows. **Graphics → Trails**
   toggles the blue piste overlay. **Graphics → Peeps** sets the skier
-  population from 0 to 300, defaulting to 200. **VR → Height
+  population from 0 to 300, defaulting to 200. **Graphics → Snow**
+  selects Never, Sometimes, or Always. **VR → Height
   Offset** raises the tracked view and hands by 0–2 m in 0.05 m steps for
   seated play. Chairlift boarding suspends Height Offset until you leave the
   chair. **Audio → Ski Volume** sets the ski mix level. **Audio → Wind
@@ -301,6 +302,24 @@ shader guards against coarse rock mip bleed even with the trail overlay off.
 The baked coverage blends snow into charcoal rock (`#494A4E`) before applying
 the shared detail texture.
 Rock shares the snow lighting, shadows and haze.
+
+## Snowfall
+
+Graphics → Snow defaults to Always and saves with the other preferences.
+Sometimes waits 45–120 seconds, fades in over 8 seconds, snows for 30–90
+seconds, and fades out over 8 seconds before repeating. Always fades in
+over 8 seconds and holds. The cycle pauses with the settings panel open or
+tracking inactive.
+
+[snow.mjs](snow.mjs) draws up to 12,000 opaque, depth-tested flakes in one points
+batch. Flake diameters span 2.4–9.6 cm, capped at 16 pixels on screen. Static seeds, elapsed time and a gentle world-space wind
+drive the shader. The flakes wrap in a 120 × 16 × 120 m box around the
+current world-space viewer position. Seeded visibility reduces the number
+of visible flakes during storm transitions and near the edges and eyes.
+No per-flake CPU updates or buffer uploads after initialization. Never
+and clear intervals skip the draw. On Quest, compare Never and Always
+on the same run using Debug, and check stereo appearance and wrapping
+while descending quickly.
 
 ## Sky and atmospheric perspective
 

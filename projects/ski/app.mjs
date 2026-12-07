@@ -17,8 +17,9 @@ import {SkiProfiler, CPU, RENDER, TREES, TERRAIN, CALLS, TRIANGLES,
 import {SkiAudio} from './ski-audio.mjs?v=0.1.69';
 import {createSkis} from './skis.mjs?v=0.2.22';
 import {createTrees, loadTreeHeights, treeLiftClearings} from './trees.mjs?v=0.2.32';
-import {loadSettings, SkiSettings} from './settings.mjs?v=0.3.0';
-import {APP_VERSION} from './version.mjs?v=0.3.1';
+import {loadSettings, SkiSettings} from './settings.mjs?v=0.3.7';
+import {Snowfall} from './snow.mjs?v=0.3.6';
+import {APP_VERSION} from './version.mjs?v=0.3.7';
 
 document.getElementById('version').textContent = `v${APP_VERSION}`;
 document.title = `Mount Snow v${APP_VERSION} · WebXR`;
@@ -64,6 +65,7 @@ async function start() {
   rig.add(heightRig);
   scene.add(landscape, rig);
   landscape.add(atmosphere.mesh);
+  const snowfall = new Snowfall(landscape);
   const liftMenu = new LiftMenu(heightRig, liftGroups);
   const terrain = createTerrain(landscape, map, material);
   const {model: liftsModel, highlightNearestBase, boardChair, boardPeep, updateChairs} = createLiftModels(landscape, map, liftGroups);
@@ -84,6 +86,7 @@ async function start() {
     if (event.persisted) return;
     atmosphere.dispose();
     peeps.dispose();
+    snowfall.dispose();
   });
   const profiler = new SkiProfiler();
   const settings = new SkiSettings(heightRig, preferences, profiler);
@@ -403,7 +406,10 @@ async function start() {
     heightRig.position.y = ride ? 0
       : ski.viewOffset(session ? preferences.heightOffset : 0, viewer.position.y);
     skis.update(viewer, ski, !settings.visible && !ride, preferences.shadows, dt);
-    if (!settings.visible) peeps.update(dt);
+    if (!settings.visible) {
+      peeps.update(dt);
+      snowfall.update(dt, preferences.snow, viewer.position, rig, heightRig.position.y);
+    }
     const measure = gameplay && ready;
     const renderStart = measure ? performance.now() : 0;
     renderer.render(scene, camera);
