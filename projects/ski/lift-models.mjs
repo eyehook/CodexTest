@@ -1,6 +1,6 @@
 import * as THREE from '../../shared/vendor/three-r180/three.module.js';
 
-import {CHAIR_SPEED, chairCircuit, chairGeometry, movingChairs} from './chairlift.mjs?v=0.1.90';
+import {CHAIR_SPEED, chairCircuit, chairGeometry, movingChairs} from './chairlift.mjs?v=0.2.14';
 
 const BOOSTED_CHAIR_SPEED = 30;
 const STATIC_BATCH_SIZE = 1024;
@@ -159,7 +159,7 @@ export function createLiftModels(scene, map, groups) {
       const clock = {value: 0};
       const chairs = movingChairs(chair, circuit, clock);
       model.add(chairs.mesh);
-      chairlifts.set(lift, {board: chairs.board, clock, timeOffset: 0});
+      chairlifts.set(lift, {board: chairs.board, boardPeep: chairs.boardPeep, clock, timeOffset: 0});
     }
   }
   addBatches(boxBatches, geometry, 'Static lift structures');
@@ -192,6 +192,7 @@ export function createLiftModels(scene, map, groups) {
   return {
     model, highlightNearestBase,
     boardChair(lift, x, y, z) { return chairlifts.get(lift)?.board(x, y, z) ?? null; },
+    boardPeep(lift, occupied, progress) { return chairlifts.get(lift)?.boardPeep(occupied, progress) ?? null; },
     updateChairs(timeSeconds, acceleratedLift = null) {
       const elapsed = timeSeconds - (previousTime ?? timeSeconds);
       previousTime = timeSeconds;

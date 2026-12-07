@@ -6,7 +6,7 @@ instanced pine trees, and ground-following skiing.
 
 ## Start here
 
-- Current version **v0.2.9**. Start with [app.mjs](app.mjs) for the runtime,
+- Current version **v0.2.14**. Start with [app.mjs](app.mjs) for the runtime,
   [ski-motion.mjs](ski-motion.mjs) for controls and physics, and
   [terrain.mjs](terrain.mjs) for terrain, lighting and tile updates.
 - The repository contains the generated browser assets. GIS tools and the
@@ -39,7 +39,8 @@ Quest Browser. Both modes start at the Bluebird Express teleport destination,
   toggles individual pine models. With Trees off, the green canopy tint
   is visible at every distance. **Graphics →
   Shadows** enables local pine and ski shadows. **Graphics → Trails**
-  toggles the blue piste overlay. **VR → Height
+  toggles the blue piste overlay. **Graphics → Peeps** sets the skier
+  population from 0 to 200, defaulting to 100. **VR → Height
   Offset** raises the tracked view and hands by 0–2 m in 0.05 m steps for
   seated play. **Audio → Ski Volume** sets the ski mix level. **Audio → Wind
   Volume** sets the procedural wind level. **Audio → Ambient Volume** sets the
@@ -130,7 +131,7 @@ seams still need a listening pass.
 ## Settings
 
 [settings.mjs](settings.mjs) uses the shared control model and VR slider
-panel, with left-side tabs, inline Trees, Shadows and Trails checkboxes, and Height
+panel, with left-side tabs, inline Trees, Shadows and Trails checkboxes, and Peeps, Height
 Offset, Ski Volume, Wind Volume and Ambient Volume sliders.
 Defaults are Trees and Shadows on, Trails off and 0 m height offset. The browser saves
 on B close and when leaving XR with the settings open. While the menu is visible,
@@ -138,6 +139,44 @@ walking, skiing and the lift map are suspended. The VR offset lives on a
 child rig containing the camera, hands and menus, so terrain contact and
 teleport elevations stay in terrain coordinates. When trees are off, the
 renderer skips tree batch updates and uses the canopy tint at all distances.
+
+## Peeps
+
+[peeps.mjs](peeps.mjs) drives the same skier population on desktop and Quest.
+The saved Graphics → Peeps slider sets the total count in steps of one.
+At zero, the two instanced batches are hidden and there are no Peep pose updates.
+Torso-sized bodies stay upright with a visible gap above the skis. Peeps have
+varied colors, speeds and small lateral offsets.
+The skis align to the piste-adjusted DEM normal under each Peep. No Peep
+collision, audio or shadows.
+
+[peep-routes.mjs](peep-routes.mjs) defines 26 downhill itineraries across
+all 13 mapped chairlifts, including Discovery Shuttle. Every chairlift can
+reach every other chairlift through successive descents. Shared piste
+segments join and branch at fixed waypoints. Each itinerary is flattened
+and measured once at startup. Carpets and the rope tow are excluded.
+Startup and population changes reseed the crowd. About one third start
+on free uphill chairs spread across the mountain at staggered ride progress.
+The rest start at staggered points along downhill routes, with one skier
+near the Bluebird spawn. The preset of 100 applies when no population has
+been saved.
+
+At each summit, a Peep picks a complete route by weighted random choice.
+It favors destinations with fewer incoming skiers, with extra weight given
+to avoiding an actual line. After a descent that returns to the same lift,
+the next descent leads elsewhere. At the base, Peeps wait in arrival order
+and use staggered positions along the final approach. The first waiting Peep
+snaps onto the loading chair when its far-side seat is free. Peeps share the
+chair's pose lookup and clock, including the player's speed boost, and
+reappear on snow at the summit arrival point.
+
+Desktop Chrome exercised rendering at 0, 24, 100 and 200 Peeps. Automated
+checks cover saved population, ski alignment, chair phase and speed boost,
+network reachability, congestion-aware route choice, chair and slope
+reseeding, and boarding and unloading at all 13 chairlifts. Sampled route centerlines descend on the
+baked terrain and clear mapped buildings. Quest checks remain for queue
+appearance, distribution over repeated laps, and Debug frame timings at
+100 and 200 on the same run.
 
 ## Debug profiling
 

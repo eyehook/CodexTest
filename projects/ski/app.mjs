@@ -9,15 +9,16 @@ import {loadHeightmap} from './heightmap.mjs?v=0.2.5';
 import {createTerrain, createTerrainMaterial} from './terrain.mjs?v=0.2.7';
 import {createBuildings} from './buildings.mjs?v=0.1.47';
 import {LiftMenu} from './lift-menu.mjs?v=0.1.5';
-import {createLiftModels} from './lift-models.mjs?v=0.2.1';
+import {createLiftModels} from './lift-models.mjs?v=0.2.14';
+import {createPeeps} from './peeps.mjs?v=0.2.14';
 import {SkiMotion, SkiSteering} from './ski-motion.mjs?v=0.1.86';
 import {SkiProfiler, CPU, RENDER, SHADOW, TREES, TERRAIN, CALLS, TRIANGLES,
   TREE_BUILDS, TILE_BUILDS} from './profiling.mjs?v=0.1.72';
 import {SkiAudio} from './ski-audio.mjs?v=0.1.69';
 import {createSkis} from './skis.mjs?v=0.1.58';
 import {createTrees, loadTreeHeights} from './trees.mjs?v=0.2.9';
-import {loadSettings, SkiSettings} from './settings.mjs?v=0.2.8';
-import {APP_VERSION} from './version.mjs?v=0.2.9';
+import {loadSettings, SkiSettings} from './settings.mjs?v=0.2.14';
+import {APP_VERSION} from './version.mjs?v=0.2.14';
 
 document.getElementById('version').textContent = `v${APP_VERSION}`;
 document.title = `Mount Snow v${APP_VERSION} · WebXR`;
@@ -64,9 +65,10 @@ async function start() {
   landscape.add(atmosphere.mesh);
   const liftMenu = new LiftMenu(heightRig, liftGroups);
   const terrain = createTerrain(landscape, map, material);
-  const {model: liftsModel, highlightNearestBase, boardChair, updateChairs} = createLiftModels(landscape, map, liftGroups);
+  const {model: liftsModel, highlightNearestBase, boardChair, boardPeep, updateChairs} = createLiftModels(landscape, map, liftGroups);
   const buildingsModel = createBuildings(landscape, map, footprints);
   const liftDestinations = Object.values(liftGroups).flat();
+  const peeps = createPeeps(landscape, map, liftDestinations, boardPeep, {seedRide: boardPeep});
   const startLift = liftDestinations.find(lift => lift.osmWay === 143874600); // Bluebird Express
   if (!startLift) throw new Error('Missing Bluebird Express starting destination');
   const liftClearings = liftDestinations.flatMap(lift => {
@@ -78,11 +80,14 @@ async function start() {
   liftsModel.traverse(object => { if (object.material) atmosphere.apply(object.material); });
   atmosphere.apply(buildingsModel.material);
   atmosphere.apply(trees.material);
+  atmosphere.apply(peeps.material);
+  atmosphere.apply(peeps.skiMaterial);
   const shadows = createPineShadows(scene, renderer, material, map.metadata);
   addEventListener('pagehide', event => {
     if (event.persisted) return;
     atmosphere.dispose();
     shadows.dispose();
+    peeps.dispose();
   });
   const profiler = new SkiProfiler();
   const settings = new SkiSettings(heightRig, preferences, profiler);
@@ -225,6 +230,7 @@ async function start() {
     trees.group.visible = preferences.trees;
     material.uniforms.showTreeModels.value = preferences.trees;
     material.uniforms.showTrails.value = preferences.trails;
+    peeps.setCount(preferences.peeps);
     landscape.visible = !settings.visible;
     scene.background = settings.visible ? black : atmosphere.horizon;
   }
@@ -400,6 +406,7 @@ async function start() {
     const viewer = session ? trackedView : desktopView;
     heightRig.position.y = ski.viewOffset(session ? preferences.heightOffset : 0, viewer.position.y);
     skis.update(viewer, ski, !settings.visible && !ride, preferences.shadows, dt);
+    if (!settings.visible) peeps.update(dt);
     const shadowViewer = material.uniforms.canopyViewer.value;
     const measure = gameplay && ready;
     const shadowStart = measure ? performance.now() : 0;

@@ -103,7 +103,7 @@ export function movingChairs(geometry, {path, outbound}, clock) {
   mesh.boundingSphere = new THREE.Box3().setFromPoints(path).expandByScalar(3)
     .getBoundingSphere(new THREE.Sphere());
   const sample = new THREE.Vector3();
-  function seatAt(distance, position) {
+  function seatAt(distance, position, side = 1) {
     const index = distance / length * count;
     const i = Math.floor(index);
     const a = i * 4, b = ((i + 1) % count) * 4;
@@ -111,8 +111,8 @@ export function movingChairs(geometry, {path, outbound}, clock) {
     const yaw = data[a + 3] + fraction *
       (THREE.MathUtils.euclideanModulo(data[b + 3] - data[a + 3] + Math.PI, 2 * Math.PI) - Math.PI);
     position.fromArray(data, a).lerp(sample.fromArray(data, b), fraction);
-    position.x += 0.365 * Math.cos(yaw) + 0.04 * Math.sin(yaw);
-    position.z += 0.04 * Math.cos(yaw) - 0.365 * Math.sin(yaw);
+    position.x += side * 0.365 * Math.cos(yaw) + 0.04 * Math.sin(yaw);
+    position.z += 0.04 * Math.cos(yaw) - side * 0.365 * Math.sin(yaw);
     position.y -= SEAT_DROP;
     return yaw;
   }
@@ -150,5 +150,40 @@ export function movingChairs(geometry, {path, outbound}, clock) {
     };
   }
 
-  return {mesh, board};
+  function boardPeep(occupied, progress) {
+    const boardedAt = clock.value;
+    const spacing = length / chairs;
+    const clockInChairs = boardedAt * CHAIR_SPEED / spacing;
+    // The first uphill chair is within one chair spacing of the loading point.
+    const passed = Math.floor(clockInChairs);
+    const firstIndex = THREE.MathUtils.euclideanModulo(-passed, chairs);
+    const firstDistance = (clockInChairs - passed) * spacing;
+    let index = firstIndex;
+    let distance = firstDistance;
+    if (progress !== undefined) {
+      let closest = Infinity;
+      for (let offset = 0; offset < chairs; offset++) {
+        const candidateDistance = firstDistance + offset * spacing;
+        if (candidateDistance >= summit) break;
+        const candidateIndex = (firstIndex + offset) % chairs;
+        const separation = Math.abs(candidateDistance - progress * summit);
+        if (separation >= closest || occupied.has(candidateIndex)) continue;
+        index = candidateIndex;
+        distance = candidateDistance;
+        closest = separation;
+      }
+    }
+    if (distance >= summit || occupied.has(index)) return null;
+    return {
+      index,
+      update(position, forward) {
+        const traveled = distance + (clock.value - boardedAt) * CHAIR_SPEED;
+        const yaw = seatAt(Math.min(traveled, summit), position, -1);
+        forward.set(Math.sin(yaw), 0, Math.cos(yaw));
+        return traveled >= summit;
+      },
+    };
+  }
+
+  return {mesh, board, boardPeep};
 }

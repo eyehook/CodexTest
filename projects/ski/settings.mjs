@@ -1,3 +1,4 @@
+import {MAX_PEEPS} from './peeps.mjs?v=0.2.14';
 import {METRICS} from './profiling.mjs?v=0.1.72';
 import * as THREE from '../../shared/vendor/three-r180/three.module.js';
 import {ButtonEdges} from '../../shared/xr/input.mjs';
@@ -8,6 +9,7 @@ const STORAGE_KEY = 'mount-snow-settings';
 const B_BUTTON = 5;
 const HEIGHT_MAX = 2;
 const HEIGHT_STEP = 0.05;
+const DEFAULT_PEEPS = 100;
 const DEFAULT_SKI_VOLUME = 0.35;
 const DEFAULT_WIND_VOLUME = 0.5;
 const DEFAULT_AMBIENT_VOLUME = 0.35;
@@ -24,11 +26,13 @@ export function loadSettings(storage) {
       trees: typeof value?.trees === 'boolean' ? value.trees : true,
       shadows: value?.shadows !== false,
       trails: value?.trails === true,
+      peeps: Number.isFinite(value?.peeps)
+        ? Math.round(THREE.MathUtils.clamp(value.peeps, 0, MAX_PEEPS)) : DEFAULT_PEEPS,
       heightOffset: Number.isFinite(value?.heightOffset)
         ? Math.max(0, Math.min(HEIGHT_MAX, value.heightOffset)) : 0,
     };
   } catch {
-    return {trees: true, shadows: true, trails: false, heightOffset: 0,
+    return {trees: true, shadows: true, trails: false, peeps: DEFAULT_PEEPS, heightOffset: 0,
       skiVolume: DEFAULT_SKI_VOLUME, windVolume: DEFAULT_WIND_VOLUME, ambientVolume: DEFAULT_AMBIENT_VOLUME};
   }
 }
@@ -54,6 +58,7 @@ class SettingsPanel extends VRSliderPanel {
     ctx.lineWidth = 3;
     const box = contentLeft + 150;
     for (const [row, definition] of this.visibleDefinitions.entries()) {
+      if (definition.kind !== 'toggle') continue;
       const top = 205 + controlOffset + row * 138;
       ctx.fillStyle = theme.background;
       ctx.fillRect(contentLeft - 5, top - 62, 975 - contentLeft, 108);
@@ -88,6 +93,9 @@ export class SkiSettings {
         get: () => this.draft.shadows, set: value => { this.draft.shadows = value; }, format: () => ''},
       {id: 'trails', kind: 'toggle', label: 'Trails', group: 'Graphics',
         get: () => this.draft.trails, set: value => { this.draft.trails = value; }, format: () => ''},
+      {id: 'peeps', kind: 'number', label: 'Peeps', group: 'Graphics',
+        min: 0, max: MAX_PEEPS, step: 1, stepBase: 0,
+        get: () => this.draft.peeps, set: value => { this.draft.peeps = value; }},
       {id: 'heightOffset', kind: 'number', label: 'Height Offset', group: 'VR',
         min: 0, max: HEIGHT_MAX, step: HEIGHT_STEP, stepBase: 0,
         get: () => this.draft.heightOffset, set: value => { this.draft.heightOffset = value; },
