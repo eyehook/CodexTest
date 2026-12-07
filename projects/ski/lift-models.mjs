@@ -1,6 +1,6 @@
 import * as THREE from '../../shared/vendor/three-r180/three.module.js';
 
-import {CHAIR_SPEED, chairCircuit, chairGeometry, movingChairs} from './chairlift.mjs?v=0.2.38';
+import {CHAIR_SPEED, chairCircuit, chairGeometry, movingChairs} from './chairlift.mjs?v=0.3.1';
 
 const BOOSTED_CHAIR_SPEED = 30;
 const STATIC_BATCH_SIZE = 1024;

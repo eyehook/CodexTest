@@ -6,7 +6,7 @@ instanced pine trees, and ground-following skiing.
 
 ## Start here
 
-- Current version **v0.3.0**. Start with [app.mjs](app.mjs) for the runtime,
+- Current version **v0.3.1**. Start with [app.mjs](app.mjs) for the runtime,
   [ski-motion.mjs](ski-motion.mjs) for controls and physics, and
   [terrain.mjs](terrain.mjs) for terrain, lighting and tile updates.
 - The repository contains the generated browser assets. GIS tools and the
@@ -439,8 +439,13 @@ The ridden lift accumulates extra time while the right trigger is held,
 so its chairs retain their positions when the speed changes. The rider samples
 the same pose data at the selected chair's phase. Boarding points the rig
 forward along the chair and preserves the tracked head turn relative to the
-seat. The rig keeps that heading during transit and unloads where the uphill
-lane meets the terminal turn.
+seat. The raw headset height at boarding sets the tracking baseline.
+The rider's eyes start 0.85 m above the cushion surface. Live headset and
+hand movement remain relative to the calibrated rig. Ski Height Offset is
+suspended while riding and restored on unload, where the uphill lane meets
+the terminal turn. On Quest, compare boarding while standing and seated
+with Height Offset enabled and disabled, and check tracking while leaning
+and the return to skiing height at unload.
 
 Lift geometry is © OpenStreetMap contributors under the
 [Open Database License](https://www.openstreetmap.org/copyright).

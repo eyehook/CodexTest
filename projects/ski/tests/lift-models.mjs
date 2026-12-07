@@ -2,8 +2,23 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import * as THREE from '../../../shared/vendor/three-r180/three.module.js';
-import {chairGeometry} from '../chairlift.mjs';
+import {chairGeometry, seatedRigOffsetY} from '../chairlift.mjs';
 import {createLiftModels} from '../lift-models.mjs';
+
+test('chair boarding calibrates standing and seated headset heights to the same cushion', () => {
+  const seatCenterY = 100;
+  const seatSurfaceY = seatCenterY + 0.07;
+  for (const boardingEyeY of [1.15, 1.72]) {
+    const rigOffsetY = seatedRigOffsetY(boardingEyeY);
+    const eyeY = seatCenterY + rigOffsetY + boardingEyeY;
+    assert.ok(Math.abs(eyeY - seatSurfaceY - 0.85) < 1e-9);
+
+    const chairClimb = 3;
+    const duck = 0.12;
+    const movingEyeY = seatCenterY + chairClimb + rigOffsetY + boardingEyeY - duck;
+    assert.ok(Math.abs(movingEyeY - eyeY - chairClimb + duck) < 1e-9);
+  }
+});
 
 test('chair joints have no overlapping faces on nearly the same plane', () => {
   const geometry = chairGeometry();

@@ -5,7 +5,14 @@ const RADIUS = 2.1;
 export const CHAIR_SPEED = 5;
 const UNLOAD_SPEED = 7.5;
 const SEAT_DROP = 2.4;
+const SEAT_THICKNESS = 0.14;
+const SEATED_EYE_HEIGHT = 0.85;
 const STATION_HEIGHT = SEAT_DROP + 0.55;
+
+// Chair poses use the center of the seat cushion.
+export function seatedRigOffsetY(boardingEyeY) {
+  return SEAT_THICKNESS / 2 + SEATED_EYE_HEIGHT - boardingEyeY;
+}
 
 export function chairGeometry() {
   const pieces = [];
@@ -22,7 +29,7 @@ export function chairGeometry() {
   // offset so the instanced mesh has no competing surfaces at the joints.
   part(0, -0.67, -0.23, 0.09, 1.26, 0.09, steel);
   part(0, -0.05, -0.11, 0.12, 0.1, 0.36, steel);
-  part(0, -SEAT_DROP, 0.04, 1.52, 0.14, 0.65, 0x29455a);
+  part(0, -SEAT_DROP, 0.04, 1.52, SEAT_THICKNESS, 0.65, 0x29455a);
   part(0, -1.3, -0.23, 1.52, 0.09, 0.12, steel);
   for (const side of [-1, 1]) {
     part(side * 0.70, -1.85, -0.23, 0.08, 1.1, 0.06, steel);

@@ -8,7 +8,8 @@ import {loadHeightmap} from './heightmap.mjs?v=0.2.5';
 import {createTerrain, createTerrainMaterial} from './terrain.mjs?v=0.2.36';
 import {createBuildings} from './buildings.mjs?v=0.1.47';
 import {LiftMenu} from './lift-menu.mjs?v=0.1.5';
-import {createLiftModels} from './lift-models.mjs?v=0.2.38';
+import {createLiftModels} from './lift-models.mjs?v=0.3.1';
+import {seatedRigOffsetY} from './chairlift.mjs?v=0.3.1';
 import {createPeeps} from './peeps.mjs?v=0.3.0';
 import {SkiMotion, SkiSteering} from './ski-motion.mjs?v=0.1.86';
 import {SkiProfiler, CPU, RENDER, TREES, TERRAIN, CALLS, TRIANGLES,
@@ -17,7 +18,7 @@ import {SkiAudio} from './ski-audio.mjs?v=0.1.69';
 import {createSkis} from './skis.mjs?v=0.2.22';
 import {createTrees, loadTreeHeights, treeLiftClearings} from './trees.mjs?v=0.2.32';
 import {loadSettings, SkiSettings} from './settings.mjs?v=0.3.0';
-import {APP_VERSION} from './version.mjs?v=0.3.0';
+import {APP_VERSION} from './version.mjs?v=0.3.1';
 
 document.getElementById('version').textContent = `v${APP_VERSION}`;
 document.title = `Mount Snow v${APP_VERSION} · WebXR`;
@@ -122,7 +123,6 @@ async function start() {
   let ride = null;
   const chairSeat = new THREE.Vector3();
   const riderOffset = new THREE.Vector3();
-  const seatHeight = 0.55;
 
   function ground(view, measure = false) {
     headOffset.copy(view.position).applyQuaternion(rig.quaternion);
@@ -364,7 +364,7 @@ async function start() {
           chair.update(chairSeat);
           rig.rotation.y = chair.boardingYaw;
           placeHead(trackedView, chairSeat.x, chairSeat.z);
-          rig.position.y = chairSeat.y - seatHeight;
+          rig.position.y = chairSeat.y + seatedRigOffsetY(trackedView.position.y);
           riderOffset.subVectors(rig.position, chairSeat);
         }
       } else if (blocked) {
