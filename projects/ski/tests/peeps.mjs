@@ -42,7 +42,7 @@ test('Peeps get a random saturation at creation and retain it while skiing', () 
   let sample = 0.25;
   const peeps = createPeeps(scene, map, lifts, () => null, {random: () => sample});
   const bodies = scene.getObjectByName('Peep bodies');
-  const base = new THREE.Color(0xfc4242).multiplyScalar(0.5);
+  const base = new THREE.Color(0x347ceb).multiplyScalar(0.5);
   const gray = new THREE.Color().setScalar(0.2126 * base.r + 0.7152 * base.g + 0.0722 * base.b);
   const color = new THREE.Color();
   const expectSaturation = saturation => {
@@ -59,6 +59,37 @@ test('Peeps get a random saturation at creation and retain it while skiing', () 
   peeps.setCount(0);
   peeps.setCount(1);
   expectSaturation(0.75);
+  peeps.dispose();
+});
+
+test('Peep heads float above the torso at standing height and retain their skin tone', () => {
+  const scene = new THREE.Scene();
+  let sample = 0.1;
+  const peeps = createPeeps(scene, map, lifts, () => null, {random: () => sample});
+  const bodies = scene.getObjectByName('Peep bodies');
+  const heads = scene.getObjectByName('Peep heads');
+  const matrix = new THREE.Matrix4();
+  const body = new THREE.Vector3(), head = new THREE.Vector3();
+  const skin = new THREE.Color(), previousSkin = new THREE.Color();
+  peeps.setCount(1);
+  peeps.update(0);
+  bodies.getMatrixAt(0, matrix);
+  body.setFromMatrixPosition(matrix);
+  heads.getMatrixAt(0, matrix);
+  head.setFromMatrixPosition(matrix);
+  assert.deepEqual([head.x, head.z], [body.x, body.z]);
+  assert.ok(Math.abs(head.y - body.y - 0.28 - 0.175 - 0.07) < 0.001);
+  assert.ok(Math.abs(head.y + 0.175 - map.height(head.x, head.z) - 1.73) < 0.001);
+  heads.getColorAt(0, previousSkin);
+  sample = 0.9;
+  peeps.update(0.1);
+  heads.getColorAt(0, skin);
+  assert.ok(skin.equals(previousSkin));
+  peeps.setCount(0);
+  assert.equal(heads.visible, false);
+  peeps.setCount(1);
+  heads.getColorAt(0, skin);
+  assert.ok(!skin.equals(previousSkin));
   peeps.dispose();
 });
 
@@ -86,8 +117,8 @@ test('Peeps switch between snow and chairs and release seats when disabled', () 
 
   peeps.setCount(MAX_PEEPS);
   peeps.update(0);
-  assert.equal(bodies.count, 200);
-  assert.equal(skis.count, 400);
+  assert.equal(bodies.count, 300);
+  assert.equal(skis.count, 600);
   bodies.getMatrixAt(0, matrix);
   assert.ok(up.setFromMatrixColumn(matrix, 1).distanceTo(new THREE.Vector3(0, 1, 0)) < 1e-6);
   skis.getMatrixAt(0, matrix);

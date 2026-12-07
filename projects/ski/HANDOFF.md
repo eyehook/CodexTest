@@ -6,7 +6,7 @@ instanced pine trees, and ground-following skiing.
 
 ## Start here
 
-- Current version **v0.2.38**. Start with [app.mjs](app.mjs) for the runtime,
+- Current version **v0.3.0**. Start with [app.mjs](app.mjs) for the runtime,
   [ski-motion.mjs](ski-motion.mjs) for controls and physics, and
   [terrain.mjs](terrain.mjs) for terrain, lighting and tile updates.
 - The repository contains the generated browser assets. GIS tools and the
@@ -40,7 +40,7 @@ Quest Browser. Both modes start at the Bluebird Express teleport destination,
   is visible at every distance. **Graphics →
   Shadows** enables baked pine shadows and live ski shadows. **Graphics → Trails**
   toggles the blue piste overlay. **Graphics → Peeps** sets the skier
-  population from 0 to 200, defaulting to 100. **VR → Height
+  population from 0 to 300, defaulting to 200. **VR → Height
   Offset** raises the tracked view and hands by 0–2 m in 0.05 m steps for
   seated play. Chairlift boarding suspends Height Offset until you leave the
   chair. **Audio → Ski Volume** sets the ski mix level. **Audio → Wind
@@ -145,10 +145,12 @@ renderer skips tree batch updates and uses the canopy tint at all distances.
 
 [peeps.mjs](peeps.mjs) drives the same skier population on desktop and Quest.
 The saved Graphics → Peeps slider sets the total count in steps of one.
-At zero, the two instanced batches are hidden and there are no Peep pose updates.
-Torso-sized bodies stay upright with a visible gap above the skis. Peeps
-have varied colors and speeds. Body colors use half the original palette’s linear
-brightness. Each skier receives a random saturation when created and keeps it while
+At zero, the three instanced batches are hidden and there are no Peep pose updates.
+Torso cuboids stay upright with a visible gap above the skis. A 35 cm cube
+head floats 7 cm above each torso on snow and on chairs. Each head gets a
+random natural skin tone at creation. Standing height from snow to head top
+is 1.73 m (about 5′8″). Peeps have varied speeds and wear blue, cyan, teal, green
+or violet torsos. The clothing palette uses half linear brightness. Each skier receives a random saturation when created and keeps it while
 skiing and riding lifts. The saturation blend preserves each color’s luminance. On snow, half follow a fixed lateral offset
 and half slalom with varied timing. Both stay within 6 m of the route
 centerline. Offsets taper to zero over the first and last 30 m of a route.
@@ -166,7 +168,7 @@ and measured once at startup. Carpets and the rope tow are excluded.
 Startup and population changes reseed the crowd. About one third start
 on free uphill chairs spread across the mountain at staggered ride progress.
 The rest start at staggered points along downhill routes, with one skier
-near the Bluebird spawn. The preset of 100 applies when no population has
+near the Bluebird spawn. The preset of 200 applies when no population has
 been saved.
 
 At each summit, a Peep picks a complete route by weighted random choice.
@@ -187,7 +189,7 @@ network reachability, congestion-aware route choice, chair and slope
 reseeding, and boarding and unloading at all 13 chairlifts. Sampled route centerlines descend on the
 baked terrain and clear mapped buildings. Quest checks remain for queue
 appearance, distribution over repeated laps, and Debug frame timings at
-100 and 200 on the same run.
+200 and 300 on the same run.
 
 ## Debug profiling
 
@@ -307,8 +309,8 @@ horizon-to-zenith sky and distance haze on terrain, trees, lifts and buildings.
 The full-screen triangle uses each render eye's inverse projection.
 Mount Snow uses the same sky palette and 90–950 m atmospheric blend,
 with a height scale adjusted for the DEM's absolute elevations and a
-1,000–3,000 m final visibility fade into the sky. The camera far plane follows the fog end,
-so the renderer culls tiles wholly beyond 3,000 m of view depth.
+1,000–2,500 m final visibility fade into the sky. The camera far plane follows the fog end,
+so the renderer culls tiles wholly beyond 2,500 m of view depth.
 Settings hide the sky with the landscape. Hands, skis and menus are outside
 the atmosphere hook.
 

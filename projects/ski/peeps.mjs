@@ -1,8 +1,13 @@
 import * as THREE from '../../shared/vendor/three-r180/three.module.js';
 import {PEEP_ROUTES} from './peep-routes.mjs?v=0.2.13';
 
-export const MAX_PEEPS = 200;
-const COLORS = [0xfc4242, 0xffa623, 0x347ceb, 0xb94cff, 0x12b88d, 0xe3489c, 0xdde530];
+export const MAX_PEEPS = 300;
+const JACKET_COLORS = [0x347ceb, 0x20cce8, 0x9660e9, 0x12b88d, 0x6074ea, 0x55bb47, 0x1788a6];
+const SKIN_TONES = [0xf2c9ac, 0xe5b394, 0xcc946e, 0xb77a52, 0x945d3e, 0x73452f, 0x503025];
+const TORSO_HEIGHT = 0.56;
+const HEAD_SIZE = 0.35;
+const HEAD_GAP = 0.07;
+const HEAD_OFFSET = (TORSO_HEIGHT + HEAD_SIZE) / 2 + HEAD_GAP;
 const MAX_SLOPE_OFFSET = 6;
 const TERMINAL_TAPER = 30;
 const WIDTH_SAMPLE_STEP = 4;
@@ -102,12 +107,14 @@ export function createPeeps(scene, map, lifts, boardPeep, {random = Math.random,
     .map(lift => routes.find(route => route.end === lift));
 
   const material = new THREE.MeshBasicMaterial();
-  const bodies = new THREE.InstancedMesh(new THREE.BoxGeometry(0.43, 0.56, 0.26), material, MAX_PEEPS);
+  const bodies = new THREE.InstancedMesh(new THREE.BoxGeometry(0.43, TORSO_HEIGHT, 0.26), material, MAX_PEEPS);
   const skis = new THREE.InstancedMesh(new THREE.BoxGeometry(0.105, SKI_THICKNESS, 1.65),
     new THREE.MeshBasicMaterial({color: 0x25334a}), MAX_PEEPS * 2);
+  const heads = new THREE.InstancedMesh(new THREE.BoxGeometry(HEAD_SIZE, HEAD_SIZE, HEAD_SIZE), material, MAX_PEEPS);
   bodies.name = 'Peep bodies';
+  heads.name = 'Peep heads';
   skis.name = 'Peep skis';
-  const meshes = [bodies, skis];
+  const meshes = [bodies, skis, heads];
   for (const mesh of meshes) {
     mesh.count = 0;
     mesh.visible = false;
@@ -176,14 +183,15 @@ export function createPeeps(scene, map, lifts, boardPeep, {random = Math.random,
         ride: null, queueSlot: -1, rideTime: 0, swingDelay: 2.5 + 8 * swingPhase,
         swingPeriod: 14 + 9 * swingPhase});
       bases.get(route.end).approaching++;
-      color.setHex(COLORS[index % COLORS.length]).multiplyScalar(0.5);
+      color.setHex(JACKET_COLORS[index % JACKET_COLORS.length]).multiplyScalar(0.5);
       gray.setScalar(0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b);
       bodies.setColorAt(index, gray.lerp(color, random()));
+      heads.setColorAt(index, color.setHex(SKIN_TONES[Math.floor(random() * SKIN_TONES.length)]));
     }
-    if (count > 0) bodies.instanceColor.needsUpdate = true;
-    bodies.count = count;
+    if (count > 0) bodies.instanceColor.needsUpdate = heads.instanceColor.needsUpdate = true;
+    bodies.count = heads.count = count;
     skis.count = count * 2;
-    bodies.visible = skis.visible = count > 0;
+    bodies.visible = heads.visible = skis.visible = count > 0;
   }
 
   function fraction(index) {
@@ -286,6 +294,9 @@ export function createPeeps(scene, map, lifts, boardPeep, {random = Math.random,
       marker.rotation.set(0, Math.atan2(forward.x, forward.z), 0);
       marker.updateMatrix();
       bodies.setMatrixAt(i, marker.matrix);
+      marker.position.y += HEAD_OFFSET;
+      marker.matrix.setPosition(marker.position);
+      heads.setMatrixAt(i, marker.matrix);
 
       right.crossVectors(up, forward).normalize();
       if (peep.ride) up.multiplyScalar(CHAIR_SKI_COS).addScaledVector(forward, CHAIR_SKI_SIN);
@@ -311,8 +322,9 @@ export function createPeeps(scene, map, lifts, boardPeep, {random = Math.random,
       mesh.removeFromParent();
       mesh.dispose();
       mesh.geometry.dispose();
-      mesh.material.dispose();
     }
+    material.dispose();
+    skis.material.dispose();
   }
 
   return {material, skiMaterial: skis.material, setCount, update, dispose};

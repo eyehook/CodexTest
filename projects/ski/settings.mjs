@@ -1,4 +1,4 @@
-import {MAX_PEEPS} from './peeps.mjs?v=0.2.37';
+import {MAX_PEEPS} from './peeps.mjs?v=0.3.0';
 import {METRICS} from './profiling.mjs?v=0.2.32';
 import * as THREE from '../../shared/vendor/three-r180/three.module.js';
 import {ButtonEdges} from '../../shared/xr/input.mjs';
@@ -9,7 +9,7 @@ const STORAGE_KEY = 'mount-snow-settings';
 const B_BUTTON = 5;
 const HEIGHT_MAX = 2;
 const HEIGHT_STEP = 0.05;
-const DEFAULT_PEEPS = 100;
+const DEFAULT_PEEPS = 200;
 const DEFAULT_SKI_VOLUME = 0.35;
 const DEFAULT_WIND_VOLUME = 0.5;
 const DEFAULT_AMBIENT_VOLUME = 0.35;

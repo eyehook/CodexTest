@@ -9,15 +9,15 @@ import {createTerrain, createTerrainMaterial} from './terrain.mjs?v=0.2.36';
 import {createBuildings} from './buildings.mjs?v=0.1.47';
 import {LiftMenu} from './lift-menu.mjs?v=0.1.5';
 import {createLiftModels} from './lift-models.mjs?v=0.2.38';
-import {createPeeps} from './peeps.mjs?v=0.2.37';
+import {createPeeps} from './peeps.mjs?v=0.3.0';
 import {SkiMotion, SkiSteering} from './ski-motion.mjs?v=0.1.86';
 import {SkiProfiler, CPU, RENDER, TREES, TERRAIN, CALLS, TRIANGLES,
   TREE_BUILDS, TILE_BUILDS} from './profiling.mjs?v=0.2.32';
 import {SkiAudio} from './ski-audio.mjs?v=0.1.69';
 import {createSkis} from './skis.mjs?v=0.2.22';
 import {createTrees, loadTreeHeights, treeLiftClearings} from './trees.mjs?v=0.2.32';
-import {loadSettings, SkiSettings} from './settings.mjs?v=0.2.37';
-import {APP_VERSION} from './version.mjs?v=0.2.38';
+import {loadSettings, SkiSettings} from './settings.mjs?v=0.3.0';
+import {APP_VERSION} from './version.mjs?v=0.3.0';
 
 document.getElementById('version').textContent = `v${APP_VERSION}`;
 document.title = `Mount Snow v${APP_VERSION} · WebXR`;
@@ -50,7 +50,7 @@ async function start() {
   document.getElementById('view').appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(ATMOSPHERE.horizon, 1000, 3000);
+  scene.fog = new THREE.Fog(ATMOSPHERE.horizon, 1000, 2500);
   const atmosphere = new Atmosphere(scene, {
     ...ATMOSPHERE,
     heightScale: map.metadata.minimumElevationMeters + ATMOSPHERE.heightScale,
