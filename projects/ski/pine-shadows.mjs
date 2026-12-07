@@ -24,6 +24,7 @@ export function createPineShadows(scene, renderer, terrainMaterial, elevation) {
   camera.updateProjectionMatrix();
 
   const depthMaterial = new THREE.MeshDepthMaterial({colorWrite: false, side: THREE.DoubleSide});
+  const frustum = new THREE.Frustum();
   const center = new THREE.Vector3();
   const right = new THREE.Vector3().crossVectors(THREE.Object3D.DEFAULT_UP, sun).normalize();
   const up = new THREE.Vector3().crossVectors(sun, right);
@@ -31,14 +32,16 @@ export function createPineShadows(scene, renderer, terrainMaterial, elevation) {
   let lastX = Infinity;
   let lastZ = Infinity;
 
-  function update(enabled, x, z) {
+  let lastRevision = -1;
+
+  function update(enabled, x, z, revision = 0) {
     uniforms.pineShadowsEnabled.value = enabled;
     if (!enabled) {
       lastX = Infinity;
       lastZ = Infinity;
       return;
     }
-    if ((x - lastX) ** 2 + (z - lastZ) ** 2 < REFRESH_DISTANCE ** 2) return;
+    if (revision === lastRevision && (x - lastX) ** 2 + (z - lastZ) ** 2 < REFRESH_DISTANCE ** 2) return;
     if (!target) {
       const depthTexture = new THREE.DepthTexture(MAP_SIZE, MAP_SIZE, THREE.UnsignedIntType);
       depthTexture.minFilter = THREE.NearestFilter;
@@ -60,6 +63,8 @@ export function createPineShadows(scene, renderer, terrainMaterial, elevation) {
     camera.updateMatrixWorld();
     uniforms.pineProjection.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
 
+    frustum.setFromProjectionMatrix(uniforms.pineProjection.value);
+
     const previousTarget = renderer.getRenderTarget();
     const xrEnabled = renderer.xr.enabled;
     const background = scene.background;
@@ -78,6 +83,7 @@ export function createPineShadows(scene, renderer, terrainMaterial, elevation) {
       scene.background = background;
       renderer.xr.enabled = xrEnabled;
     }
+    lastRevision = revision;
     lastX = x;
     lastZ = z;
     return true;
@@ -88,5 +94,9 @@ export function createPineShadows(scene, renderer, terrainMaterial, elevation) {
     depthMaterial.dispose();
   }
 
-  return {update, dispose};
+  // Instance transforms and chunk bounds are stored in terrain world coordinates.
+  function intersectsCaster(sphere) {
+    return !target || frustum.intersectsSphere(sphere);
+  }
+  return {update, dispose, intersectsCaster};
 }

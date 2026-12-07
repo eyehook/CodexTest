@@ -64,6 +64,8 @@ test('queued terrain updates retain buffers for stitching and reuse sampled LODs
   settle(900);
   assert.notEqual(first.geometry, original);
   settle(128);
+  assert.equal(first.geometry, original);
+  assert.equal(first.geometry.index, index);
   assert.equal(first.geometry.getAttribute('position').array, originalPositions);
 });
 
@@ -87,4 +89,37 @@ test('terrain rows match physics height and normals at interior and clamped tile
       }
     }
   }
+});
+
+test('fine quadrants reduce triangles in one draw and share every interior edge', () => {
+  const root = new Group();
+  const side = 513;
+  const terrain = createTerrain(root, createHeightmap({columns: side, rows: side, spacingMeters: 1,
+    elevationOffsetMeters: 0, elevationScaleMeters: 1}, new ArrayBuffer(side * side * 2)), new MeshBasicMaterial());
+  function checkEdges() {
+    const edges = new Map();
+    for (const {geometry} of root.children) {
+      const pos = geometry.attributes.position;
+      const indices = geometry.index.array;
+      for (let i = 0; i < geometry.drawRange.count; i += 3) {
+        for (let j = 0; j < 3; j++) {
+          const a = indices[i + j], b = indices[i + (j + 1) % 3];
+          const x = pos.getX(a), z = pos.getZ(a), xx = pos.getX(b), zz = pos.getZ(b);
+          // Count only seams, including those inside the fine tiles.
+          if (!(x === xx && x % 128 === 0 && x > 0 && x < 512) &&
+              !(z === zz && z % 128 === 0 && z > 0 && z < 512)) continue;
+          const start = z * side + x, end = zz * side + xx;
+          const key = Math.min(start, end) * side ** 2 + Math.max(start, end);
+          edges.set(key, (edges.get(key) ?? 0) + (start < end ? 1 : -1));
+        }
+      }
+    }
+    assert.ok(edges.size > 0);
+    for (const winding of edges.values()) assert.equal(winding, 0);
+  }
+  terrain.update(256, 256);
+  assert.equal(root.children.length, 4);
+  assert.ok(root.children.every(mesh => mesh.geometry.drawRange.count / 3 < 18000));
+  checkEdges();
+  while (terrain.update(16, 16)) checkEdges();
 });

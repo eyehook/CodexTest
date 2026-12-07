@@ -6,7 +6,7 @@ instanced pine trees, and ground-following skiing.
 
 ## Start here
 
-- Current version **v0.2.14**. Start with [app.mjs](app.mjs) for the runtime,
+- Current version **v0.2.21**. Start with [app.mjs](app.mjs) for the runtime,
   [ski-motion.mjs](ski-motion.mjs) for controls and physics, and
   [terrain.mjs](terrain.mjs) for terrain, lighting and tile updates.
 - The repository contains the generated browser assets. GIS tools and the
@@ -249,14 +249,16 @@ the airborne height without adding camera pitch or roll.
 ## Terrain rendering
 
 [terrain.mjs](terrain.mjs) uses 256 m frustum-culled tiles, with 2, 4, 8, 16
-and 32 m vertex spacing in distance bands. Like The Hike, it chooses detail
+and 32 m vertex spacing in distance bands. Within the finest tiles, four
+128 m patches choose 2 or 4 m spacing independently and share one indexed draw. Like The Hike, it chooses detail
 by player position on a snapped grid and stitches geometry across detail
 boundaries. Spacing changes are queued nearest-first, with at most two
 tiles processed per animation frame and a 2 ms soft CPU budget. A tile and
 its neighbors are re-stitched together, so intermediate LODs remain closed.
 Edge-only changes reuse geometry and upload the active index range. Tiles
 coarsen 24 m beyond their refinement thresholds to avoid oscillation.
-A 12 MiB cache holds inactive vertex data for revisits. After a teleport,
+A 12 MiB cache retains inactive tile geometries, including position, normal
+and index buffers, for reuse on revisits. Eviction disposes the geometry. After a teleport,
 near detail can refine over several frames. The same 1 m elevation grid
 remains available for ground queries.
 
@@ -476,8 +478,9 @@ corridors, including glades, are left available for visual comparison.
 ## Trees
 
 [trees.mjs](trees.mjs) uses three foliage tiers and a trunk nearby, and a
-single square pyramid with a trunk for chunks entirely beyond 200 m, with
-padding for the snapped update grid. The two models reuse the same instance
+square pyramid with a trunk beyond 200 m. Beyond 450 m the crown uses
+four triangles with an open base and no trunk. Both thresholds use the
+nearest chunk edge and padding for the snapped update grid. All three models reuse the same instance
 transforms and colors. Grid coordinates seed the position, height, crown radius, yaw and
 color. A jittered 6 m grid gives each eligible cell a 50% spawn chance. The
 jittered position must have at least 25% lidar canopy coverage in its 2 m
@@ -491,7 +494,9 @@ The distance blend uses the same horizontal viewer position and fade range
 for the trees and terrain canopy mask.
 
 Trees are instanced in frustum-culled 96 m chunks. Chunks near the viewer
-stay resident and rebuild deterministically when revisited. A world-stable
+stay resident and rebuild deterministically when revisited. Missing chunks
+build nearest-first, up to six per update with a 1 ms soft build budget. A
+new snapped viewer position replaces stale queued work. A world-stable
 dither fades trees from 750 m to 800 m horizontally, with opaque depth writes.
 No tree collision. A fully eligible 800 m radius
 would average roughly 27,925 trees before frustum culling. Actual Quest frame
@@ -502,9 +507,11 @@ time and the visual fade still need headset testing.
 [pine-shadows.mjs](pine-shadows.mjs) reuses the streamed pine batches in one
 orthographic depth map aligned with the same winter-noon sun as the terrain
 bake. The 2048² map is allocated on first use and refreshes after 8 m of
-horizontal movement. Both eyes share the result. Where pines block direct sunlight, the terrain's
+horizontal movement. When streamed changes intersect the shadow camera,
+the map also refreshes as the nearby trees finish and as the remaining queue
+settles. Both eyes share the result. Where pines block direct sunlight, the terrain's
 sky fill shifts toward blue. Terrain's direct light
-receives pine shadows using the same PCFSoft filter weights as The Hike,
+receives pine shadows using four bilinearly weighted depth comparisons,
 fully through 180 m and fading out at 200 m.
 The pass is skipped when either Shadows or Trees is off, or when settings
 hide the landscape. Baked ridge shadows are present in either mode.
@@ -529,8 +536,7 @@ even when Trees is off.
   steering, braking, pole pushes,
   tuck height, and takeoff and landing.
 - Desktop Chrome rendered the real terrain, trees, ski and pine shadows,
-  and the sky. It exercised walking and skiing. The 2048² PCFSoft pass was
-  checked with Shadows on and off. Chrome also loaded the mapped-pylon and
+  and the sky. It exercised walking and skiing. The 2048² pass was checked with Shadows on and off before the filter change. Chrome also loaded the mapped-pylon and
   building models and exercised turning and walking.
 - Desktop Chrome rendered the resort and controlled slopes at 25°, 45°,
   65° and 85° with the initial exposed-rock shader. Quest performance is unmeasured.
@@ -548,6 +554,11 @@ even when Trees is off.
   on the repeat. Initialization and rendering are excluded. Quest timing
   for this sampler is pending; compare the same lift and descent with
   identical graphics settings after the profiler warm-up.
+- At the Bluebird summit starting view (720 × 480 headless desktop Chrome),
+  the new meshes submitted 134,144 terrain and 46,910 tree triangles, down
+  from 146,368 and 88,952, with the same 190 terrain and 91 tree draws.
+  Check forest arrival, four-tap shadow softness and distant crowns from a
+  chairlift on Quest.
 - Desktop Chrome verified the Bluebird Express starting view. All 19 baked
   arrivals were checked against rendered buildings, lift geometry and pine
   crowns.

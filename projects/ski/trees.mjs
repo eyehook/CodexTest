@@ -1,5 +1,5 @@
 import * as THREE from '../../shared/vendor/three-r180/three.module.js';
-import {PINE_SHADOW_LAYER} from './pine-shadows.mjs?v=0.1.39';
+import {PINE_SHADOW_LAYER} from './pine-shadows.mjs?v=0.2.21';
 
 const GRID = 6;
 const CELLS_PER_CHUNK = 16;
@@ -11,6 +11,9 @@ export const FADE_START = 750;
 export const FAR = 800;
 const UPDATE_STEP = 12;
 const DETAIL_RANGE = 200 + Math.SQRT2 * UPDATE_STEP;
+const OUTER_RANGE = 450 + Math.SQRT2 * UPDATE_STEP;
+const BUILD_BUDGET_MS = 1;
+const CHUNKS_PER_FRAME = 6;
 const PREFETCH = FAR + Math.SQRT2 * UPDATE_STEP;
 
 function random(column, row, stream) {
@@ -80,7 +83,7 @@ export async function loadTreeHeights(canopy) {
   canopy.heights = new DataView(data);
 }
 
-function treeGeometry(simplified = false) {
+function treeGeometry(tier) {
   const positions = [];
   const colors = [];
   function append(part, center, color) {
@@ -96,9 +99,9 @@ function treeGeometry(simplified = false) {
     faces.dispose();
     part.dispose();
   }
-  append(new THREE.CylinderGeometry(0.045, 0.075, 0.32, 5, 1, true), 0.155, new THREE.Color(0x997654));
-  if (simplified) {
-    append(new THREE.ConeGeometry(1, 0.88, 4), 0.56, new THREE.Color(0xbac9ae));
+  if (tier !== 'outer') append(new THREE.CylinderGeometry(0.045, 0.075, 0.32, 5, 1, true), 0.155, new THREE.Color(0x997654));
+  if (tier !== 'near') {
+    append(new THREE.ConeGeometry(1, 0.88, 4, 1, tier === 'outer'), 0.56, new THREE.Color(0xbac9ae));
   } else {
     append(new THREE.ConeGeometry(1, 0.52, 6), 0.38, new THREE.Color(0xb4c3a6));
     append(new THREE.ConeGeometry(0.76, 0.47, 6), 0.575, new THREE.Color(0xc6d2b5));
@@ -110,7 +113,8 @@ function treeGeometry(simplified = false) {
   return geometry;
 }
 
-export function createTrees(scene, map, canopy, viewer = {value: new THREE.Vector2()}, footprints = [], liftClearings = []) {
+export function createTrees(scene, map, canopy, viewer = {value: new THREE.Vector2()},
+  footprints = [], liftClearings = [], intersectsCaster = () => true) {
   const width = map.metadata.columns - 1;
   const depth = map.metadata.rows - 1;
   const buildings = footprints.map(building => ({
@@ -119,13 +123,15 @@ export function createTrees(scene, map, canopy, viewer = {value: new THREE.Vecto
     sin: Math.sin(building.yaw),
     bound: Math.hypot(building.width, building.depth) / 2,
   }));
-  const detailed = treeGeometry();
-  const simplified = treeGeometry(true);
+  const detailed = treeGeometry('near');
+  const simplified = treeGeometry('middle');
+  const outer = treeGeometry('outer');
   detailed.computeBoundingSphere();
   simplified.computeBoundingSphere();
   // Chunk bounds must cover both silhouettes when a mesh switches geometry.
   detailed.boundingSphere.union(simplified.boundingSphere);
   simplified.boundingSphere.copy(detailed.boundingSphere);
+  outer.boundingSphere = detailed.boundingSphere.clone();
   const material = new THREE.MeshBasicMaterial({vertexColors: true});
   material.onBeforeCompile = shader => {
     shader.uniforms.skiTreeViewer = viewer;
@@ -198,15 +204,15 @@ export function createTrees(scene, map, canopy, viewer = {value: new THREE.Vecto
     return mesh;
   }
 
-  function update(x, z) {
-    viewer.value.set(x, z);
-    const sx = Math.floor(x / UPDATE_STEP) * UPDATE_STEP;
-    const sz = Math.floor(z / UPDATE_STEP) * UPDATE_STEP;
-    if (sx === previousX && sz === previousZ) return;
-    previousX = sx;
-    previousZ = sz;
+  const pending = [];
+  let next = 0;
+  let shadowRevision = 0;
+  let dirtyCasters = false;
+
+  function plan(sx, sz) {
+    pending.length = 0;
+    next = 0;
     const needed = new Set();
-    let built = 0;
     for (let cz = Math.max(0, Math.floor((sz - PREFETCH) / CHUNK));
       cz <= Math.min(Math.floor(depth / CHUNK), Math.floor((sz + PREFETCH) / CHUNK)); cz++) {
       for (let cx = Math.max(0, Math.floor((sx - PREFETCH) / CHUNK));
@@ -216,26 +222,65 @@ export function createTrees(scene, map, canopy, viewer = {value: new THREE.Vecto
         if (dx * dx + dz * dz > PREFETCH * PREFETCH) continue;
         const key = cz * (Math.floor(width / CHUNK) + 1) + cx;
         needed.add(key);
-        const geometry = dx * dx + dz * dz > DETAIL_RANGE * DETAIL_RANGE ? simplified : detailed;
+        const distanceSq = dx * dx + dz * dz;
+        const geometry = distanceSq <= DETAIL_RANGE ** 2 ? detailed
+          : distanceSq <= OUTER_RANGE ** 2 ? simplified : outer;
         if (!chunks.has(key)) {
-          const mesh = addChunk(cx, cz, geometry);
-          chunks.set(key, mesh);
-          if (mesh) built++;
+          pending.push({cx, cz, key, distanceSq, geometry});
         } else {
           const mesh = chunks.get(key);
-          if (mesh) mesh.geometry = geometry;
+          if (mesh && mesh.geometry !== geometry) {
+            dirtyCasters ||= intersectsCaster(mesh.boundingSphere);
+            mesh.geometry = geometry;
+          }
         }
       }
     }
     for (const [key, mesh] of chunks) {
       if (needed.has(key)) continue;
       if (mesh) {
+        dirtyCasters ||= intersectsCaster(mesh.boundingSphere);
         group.remove(mesh);
         mesh.dispose();
       }
       chunks.delete(key);
     }
+    pending.sort((a, b) => a.distanceSq - b.distanceSq);
+  }
+
+  function update(x, z) {
+    viewer.value.set(x, z);
+    const sx = Math.floor(x / UPDATE_STEP) * UPDATE_STEP;
+    const sz = Math.floor(z / UPDATE_STEP) * UPDATE_STEP;
+    if (sx !== previousX || sz !== previousZ) {
+      plan(sx, sz);
+      previousX = sx;
+      previousZ = sz;
+    }
+    if (next === pending.length) {
+      if (dirtyCasters) shadowRevision++;
+      dirtyCasters = false;
+      return;
+    }
+    const deadline = performance.now() + BUILD_BUDGET_MS;
+    let built = 0;
+    const end = Math.min(next + CHUNKS_PER_FRAME, pending.length);
+    do {
+      const {cx, cz, key, geometry} = pending[next++];
+      const mesh = addChunk(cx, cz, geometry);
+      chunks.set(key, mesh);
+      if (mesh) {
+        built++;
+        dirtyCasters ||= intersectsCaster(mesh.boundingSphere);
+      }
+      // Refresh once when nearby trees finish, and once when all casters settle.
+      if (dirtyCasters && (next === pending.length ||
+          (geometry === detailed && pending[next].geometry !== detailed))) {
+        shadowRevision++;
+        dirtyCasters = false;
+      }
+    } while (next < end && performance.now() < deadline);
     return built;
   }
-  return {update, group, material};
+  return {update, group, material, get shadowRevision() { return shadowRevision; }};
 }

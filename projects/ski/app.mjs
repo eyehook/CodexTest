@@ -1,12 +1,12 @@
 import * as THREE from '../../shared/vendor/three-r180/three.module.js';
 import {ButtonEdges, buttonValue, readMovementAxes} from '../../shared/xr/input.mjs';
-import {createPineShadows} from './pine-shadows.mjs?v=0.1.70';
+import {createPineShadows} from './pine-shadows.mjs?v=0.2.21';
 import {ForestAmbience, bindForestAudio} from '../hike/forest-audio.mjs?v=2';
 import {Atmosphere, ATMOSPHERE} from '../hike/atmosphere.mjs?v=1';
 import {Locomotion} from '../../shared/xr/locomotion.mjs';
 import {XRFrameState} from '../../shared/xr/session.mjs';
 import {loadHeightmap} from './heightmap.mjs?v=0.2.5';
-import {createTerrain, createTerrainMaterial} from './terrain.mjs?v=0.2.7';
+import {createTerrain, createTerrainMaterial} from './terrain.mjs?v=0.2.21';
 import {createBuildings} from './buildings.mjs?v=0.1.47';
 import {LiftMenu} from './lift-menu.mjs?v=0.1.5';
 import {createLiftModels} from './lift-models.mjs?v=0.2.14';
@@ -16,9 +16,9 @@ import {SkiProfiler, CPU, RENDER, SHADOW, TREES, TERRAIN, CALLS, TRIANGLES,
   TREE_BUILDS, TILE_BUILDS} from './profiling.mjs?v=0.1.72';
 import {SkiAudio} from './ski-audio.mjs?v=0.1.69';
 import {createSkis} from './skis.mjs?v=0.1.58';
-import {createTrees, loadTreeHeights} from './trees.mjs?v=0.2.9';
+import {createTrees, loadTreeHeights} from './trees.mjs?v=0.2.21';
 import {loadSettings, SkiSettings} from './settings.mjs?v=0.2.14';
-import {APP_VERSION} from './version.mjs?v=0.2.14';
+import {APP_VERSION} from './version.mjs?v=0.2.21';
 
 document.getElementById('version').textContent = `v${APP_VERSION}`;
 document.title = `Mount Snow v${APP_VERSION} · WebXR`;
@@ -75,14 +75,15 @@ async function start() {
     const [x, z] = lift.route[0];
     return [{x, z, radius: 3}, {x: lift.upper.x, z: lift.upper.z, radius: 10}];
   });
-  const trees = createTrees(landscape, map, canopy, material.uniforms.canopyViewer, footprints, liftClearings);
+  const shadows = createPineShadows(scene, renderer, material, map.metadata);
+  const trees = createTrees(landscape, map, canopy, material.uniforms.canopyViewer, footprints,
+    liftClearings, shadows.intersectsCaster);
   atmosphere.apply(material);
   liftsModel.traverse(object => { if (object.material) atmosphere.apply(object.material); });
   atmosphere.apply(buildingsModel.material);
   atmosphere.apply(trees.material);
   atmosphere.apply(peeps.material);
   atmosphere.apply(peeps.skiMaterial);
-  const shadows = createPineShadows(scene, renderer, material, map.metadata);
   addEventListener('pagehide', event => {
     if (event.persisted) return;
     atmosphere.dispose();
@@ -411,7 +412,7 @@ async function start() {
     const measure = gameplay && ready;
     const shadowStart = measure ? performance.now() : 0;
     const shadowRefreshed = shadows.update(preferences.shadows && preferences.trees && !settings.visible,
-      shadowViewer.x, shadowViewer.y);
+      shadowViewer.x, shadowViewer.y, trees.shadowRevision);
     const renderStart = measure ? performance.now() : 0;
     renderer.render(scene, camera);
     if (measure) {

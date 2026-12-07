@@ -47,6 +47,9 @@ test('pine shadows refresh on movement and preserve the XR scene and render targ
   assert.equal(uniforms.pineShadowsEnabled.value, false);
   shadows.update(true, 1408, 2400);
   assert.equal(renders, 3);
+  shadows.update(true, 1408, 2400, 1);
+  shadows.update(true, 1408, 2400, 1);
+  assert.equal(renders, 4);
   assert.equal(activeTarget, sharedTarget);
   assert.equal(renderer.xr.enabled, true);
   assert.equal(scene.background, background);
